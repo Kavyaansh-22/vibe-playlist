@@ -1,0 +1,63 @@
+package dev.vibeplaylist.playlist;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+
+import jakarta.persistence.CollectionTable;
+import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OrderColumn;
+
+/** JPA entity: one object = one row in the playlist table. */
+@Entity
+public class Playlist {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, unique = true, updatable = false)
+    private String slug;
+
+    @Column(nullable = false, updatable = false)
+    private String mood;
+
+    @Column(nullable = false)
+    private String name;
+
+    @Column(nullable = false)
+    private String description;
+
+    @Column(nullable = false, updatable = false)
+    private Instant createdAt;
+
+    // Stored in playlist_track; "position" keeps the song order.
+    @ElementCollection
+    @CollectionTable(name = "playlist_track", joinColumns = @JoinColumn(name = "playlist_id"))
+    @OrderColumn(name = "position")
+    private List<Track> tracks = new ArrayList<>();
+
+    protected Playlist() {} // JPA needs a no-arg constructor to build objects from rows
+
+    public Playlist(String slug, String mood, String name, String description, List<Track> tracks) {
+        this.slug = slug;
+        this.mood = mood;
+        this.name = name;
+        this.description = description;
+        this.tracks = new ArrayList<>(tracks);
+        this.createdAt = Instant.now();
+    }
+
+    public String getSlug() { return slug; }
+    public String getMood() { return mood; }
+    public String getName() { return name; }
+    public String getDescription() { return description; }
+    public Instant getCreatedAt() { return createdAt; }
+    public List<Track> getTracks() { return tracks; }
+}

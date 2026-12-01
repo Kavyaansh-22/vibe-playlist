@@ -3,6 +3,9 @@
 spring:
   application:
     name: vibe-playlist
+  # Local secrets (GEMINI_API_KEY=...) live in backend/.env, which git ignores.
+  config:
+    import: optional:file:.env[.properties]
 
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/vibeplaylist}
@@ -27,6 +30,10 @@ spring:
 
 server:
   port: ${PORT:8080}
+
+gemini:
+  api-key: ${GEMINI_API_KEY:}
+  model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
 
 management:
   endpoints:

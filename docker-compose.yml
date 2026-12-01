@@ -21,6 +21,9 @@ services:
   backend:
     profiles: ["full"]
     build: ./backend
+    env_file:
+      - path: ./backend/.env
+        required: false
     environment:
       DB_URL: jdbc:postgresql://db:5432/vibeplaylist
       DB_USER: vibe
