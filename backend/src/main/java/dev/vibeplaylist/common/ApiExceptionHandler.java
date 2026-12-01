@@ -1,5 +1,7 @@
 package dev.vibeplaylist.common;
 
+import java.time.Clock;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 
@@ -16,6 +18,9 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+import dev.vibeplaylist.quota.QuotaExceededException;
+import dev.vibeplaylist.ratelimit.RateLimitExceededException;
+
 /**
  * One error format for the whole API: RFC 9457 problem+json
  * ({"type","title","status","detail", ...extras}).
@@ -26,6 +31,12 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
+
+    private final Clock clock;
+
+    public ApiExceptionHandler(Clock clock) {
+        this.clock = clock;
+    }
 
     /** 400 for @Valid failures, listing each bad field so the frontend can show it next to the input. */
     @Override
@@ -39,6 +50,33 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         problem.setTitle("Invalid request");
         problem.setProperty("errors", errors);
         return handleExceptionInternal(e, problem, headers, HttpStatus.BAD_REQUEST, request);
+    }
+
+    /** 429 for short bursts. Retry-After (seconds) tells clients exactly when to try again. */
+    @ExceptionHandler(RateLimitExceededException.class)
+    public ResponseEntity<ProblemDetail> rateLimited(RateLimitExceededException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS,
+                "You're going a bit fast. Take a breath and try again in a moment.");
+        problem.setTitle("Too many requests");
+        return tooManyRequests(problem, e.getRetryAfter());
+    }
+
+    /** 429 for the daily quota, with when it resets. */
+    @ExceptionHandler(QuotaExceededException.class)
+    public ResponseEntity<ProblemDetail> quotaExceeded(QuotaExceededException e) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS,
+                "You've made all your playlists for today. New ones unlock at midnight.");
+        problem.setTitle("Daily limit reached");
+        problem.setProperty("resetsAt", e.getResetsAt());
+        return tooManyRequests(problem, Duration.between(clock.instant(), e.getResetsAt()));
+    }
+
+    private static ResponseEntity<ProblemDetail> tooManyRequests(ProblemDetail problem, Duration wait) {
+        // Round up so clients never retry a moment too early; always at least 1 second.
+        long seconds = Math.max(1, (wait.toMillis() + 999) / 1000);
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .header(HttpHeaders.RETRY_AFTER, String.valueOf(seconds))
+                .body(problem);
     }
 
     /** Anything we didn't plan for: log the full stack trace, tell the client nothing internal. */

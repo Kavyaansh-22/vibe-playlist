@@ -29,7 +29,7 @@ import dev.vibeplaylist.llm.LlmException;
 import dev.vibeplaylist.llm.PlaylistGenerator;
 
 /** Full HTTP → service → Postgres round trip. Only the LLM (external, paid, slow) is faked. */
-@SpringBootTest
+@SpringBootTest(properties = {"limits.generate-per-minute=1000", "limits.requests-per-minute=1000"}) // limits tested in LimitsApiTest
 @Import(TestcontainersConfiguration.class)
 @AutoConfigureMockMvc
 class PlaylistApiTest {

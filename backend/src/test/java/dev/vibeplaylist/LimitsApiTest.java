@@ -1,0 +1,151 @@
+package dev.vibeplaylist;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.IntStream;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import dev.vibeplaylist.llm.GeneratedPlaylist;
+import dev.vibeplaylist.llm.LlmException;
+import dev.vibeplaylist.llm.PlaylistGenerator;
+import dev.vibeplaylist.playlist.Track;
+import jakarta.servlet.http.Cookie;
+
+/** Rate limits and quotas through real HTTP, with the default limits (3/min per IP, 5/day per guest). */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+class LimitsApiTest {
+
+    private static final AtomicInteger NEXT_IP = new AtomicInteger(1);
+
+    @Autowired
+    private MockMvc mvc;
+
+    @MockitoBean
+    private PlaylistGenerator generator;
+
+    /** Rate-limiter state lives for the whole test class, so every test gets its own IP. */
+    private String ip;
+
+    @BeforeEach
+    void setUp() {
+        ip = "10.0.%d.%d".formatted(NEXT_IP.get() / 250, NEXT_IP.getAndIncrement() % 250);
+        List<Track> tracks = IntStream.rangeClosed(1, 10).mapToObj(i -> new Track("Song " + i, "Artist " + i)).toList();
+        when(generator.generate(anyString())).thenReturn(new GeneratedPlaylist("Name", "Desc", tracks));
+    }
+
+    private static Cookie guest() {
+        return new Cookie("vp_guest", UUID.randomUUID().toString());
+    }
+
+    private MockHttpServletRequestBuilder generate(Cookie guest, String fromIp) {
+        return post("/api/playlists").cookie(guest).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"mood\":\"chill\"}")
+                .with(r -> { r.setRemoteAddr(fromIp); return r; });
+    }
+
+    private MockHttpServletRequestBuilder quota(Cookie guest) {
+        return get("/api/me/quota").cookie(guest).with(r -> { r.setRemoteAddr(ip); return r; });
+    }
+
+    @Test
+    void newVisitorGetsACookieAndAFullQuota() throws Exception {
+        mvc.perform(get("/api/me/quota").with(r -> { r.setRemoteAddr(ip); return r; }))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Set-Cookie", org.hamcrest.Matchers.startsWith("vp_guest=")))
+                .andExpect(jsonPath("$.limit").value(5))
+                .andExpect(jsonPath("$.used").value(0))
+                .andExpect(jsonPath("$.remaining").value(5))
+                .andExpect(jsonPath("$.resetsAt").isNotEmpty());
+    }
+
+    @Test
+    void generatingAPlaylistUsesOneSlot() throws Exception {
+        Cookie guest = guest();
+
+        mvc.perform(generate(guest, ip)).andExpect(status().isCreated());
+
+        mvc.perform(quota(guest))
+                .andExpect(jsonPath("$.used").value(1))
+                .andExpect(jsonPath("$.remaining").value(4));
+    }
+
+    @Test
+    void sixthPlaylistOfTheDayIs429WithRetryAfter() throws Exception {
+        Cookie guest = guest();
+        for (int i = 0; i < 5; i++) {
+            mvc.perform(generate(guest, ip + "-" + i)).andExpect(status().isCreated()); // fresh IP each: isolates the quota
+        }
+
+        mvc.perform(generate(guest, ip + "-6"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Content-Type", "application/problem+json"))
+                .andExpect(header().string("Retry-After", org.hamcrest.Matchers.matchesPattern("[1-9][0-9]*")))
+                .andExpect(jsonPath("$.title").value("Daily limit reached"))
+                .andExpect(jsonPath("$.resetsAt").isNotEmpty());
+
+        verify(generator, times(5)).generate(anyString());
+    }
+
+    @Test
+    void fourthGenerationInAMinuteFromOneIpIs429() throws Exception {
+        for (int i = 0; i < 3; i++) {
+            mvc.perform(generate(guest(), ip)).andExpect(status().isCreated()); // new guest each: isolates the rate limit
+        }
+
+        String retryAfter = mvc.perform(generate(guest(), ip))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Content-Type", "application/problem+json"))
+                .andExpect(jsonPath("$.title").value("Too many requests"))
+                .andReturn().getResponse().getHeader("Retry-After");
+
+        assertThat(Integer.parseInt(retryAfter)).isBetween(1, 60);
+        verify(generator, times(3)).generate(anyString());
+    }
+
+    @Test
+    void fallbackPlaylistDoesNotCostQuota() throws Exception {
+        when(generator.generate(anyString())).thenThrow(new LlmException("Gemini returned HTTP 503", true));
+        Cookie guest = guest();
+
+        mvc.perform(generate(guest, ip))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.source").value("FALLBACK"));
+
+        mvc.perform(quota(guest)).andExpect(jsonPath("$.used").value(0));
+    }
+
+    @Test
+    void generalLimitCapsAllApiRequestsPerIp() throws Exception {
+        for (int i = 0; i < 60; i++) {
+            mvc.perform(get("/api/ping").with(r -> { r.setRemoteAddr(ip); return r; })).andExpect(status().isOk());
+        }
+
+        mvc.perform(get("/api/ping").with(r -> { r.setRemoteAddr(ip); return r; }))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().exists("Retry-After"));
+    }
+}

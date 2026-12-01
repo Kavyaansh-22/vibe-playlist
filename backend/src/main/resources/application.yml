@@ -31,6 +31,16 @@ spring:
 server:
   port: ${PORT:8080}
 
+app:
+  # Guest cookie only over HTTPS. false for http://localhost; set SECURE_COOKIES=true in production.
+  secure-cookies: ${SECURE_COOKIES:false}
+
+limits:
+  daily-playlists: 5
+  generate-per-minute: 3
+  requests-per-minute: 60
+  zone: Asia/Kolkata
+
 gemini:
   api-key: ${GEMINI_API_KEY:}
   model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
