@@ -21,12 +21,14 @@ public class GeminiConfig {
         // Timeouts so a hung Gemini call can't hold a request thread forever.
         HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
         JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
-        requestFactory.setReadTimeout(Duration.ofSeconds(30));
+        requestFactory.setReadTimeout(Duration.ofSeconds(15)); // Gemini usually answers in ~3s
 
         RestClient restClient = RestClient.builder()
                 .baseUrl(BASE_URL)
                 .requestFactory(requestFactory)
                 .build();
-        return new GeminiPlaylistGenerator(restClient, properties, parser);
+        GeminiPlaylistGenerator gemini = new GeminiPlaylistGenerator(restClient, properties, parser);
+        // 1 try + 2 retries, waiting ~0.5s then ~1s. Worst case ≈ 3 × 15s + 1.5s.
+        return new RetryingPlaylistGenerator(gemini, 2, Duration.ofMillis(500));
     }
 }

@@ -2,8 +2,10 @@ package dev.vibeplaylist.llm;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
+import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
@@ -11,7 +13,8 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 /**
  * Calls Gemini's generateContent REST endpoint with JSON mode on, then hands the
- * text to {@link PlaylistParser}. Retries, backoff and fallback come in Phase 3.
+ * text to {@link PlaylistParser}. Every failure is marked retryable or not;
+ * {@link RetryingPlaylistGenerator} decides what to do with that.
  */
 public class GeminiPlaylistGenerator implements PlaylistGenerator {
 
@@ -56,6 +59,9 @@ public class GeminiPlaylistGenerator implements PlaylistGenerator {
     @JsonIgnoreProperties(ignoreUnknown = true)
     private record Part(String text, Boolean thought) {}
 
+    /** Finish reasons caused by the mood's content: asking again would be blocked again. */
+    private static final Set<String> CONTENT_BLOCKS = Set.of("SAFETY", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII");
+
     private final RestClient restClient;
     private final GeminiProperties properties;
     private final PlaylistParser parser;
@@ -69,14 +75,14 @@ public class GeminiPlaylistGenerator implements PlaylistGenerator {
     @Override
     public GeneratedPlaylist generate(String mood) {
         if (properties.apiKey() == null || properties.apiKey().isBlank()) {
-            throw new LlmException("GEMINI_API_KEY is not set");
+            throw new LlmException("GEMINI_API_KEY is not set", false);
         }
 
         Map<String, Object> body = Map.of(
                 "systemInstruction", Map.of("parts", List.of(Map.of("text", SYSTEM_PROMPT))),
                 "contents", List.of(Map.of(
                         "role", "user",
-                        "parts", List.of(Map.of("text", "<mood>" + mood + "</mood>")))),
+                        "parts", List.of(Map.of("text", "<mood>" + fence(mood) + "</mood>")))),
                 "generationConfig", Map.of(
                         "responseMimeType", "application/json",
                         "responseJsonSchema", RESPONSE_SCHEMA,
@@ -90,25 +96,32 @@ public class GeminiPlaylistGenerator implements PlaylistGenerator {
                     .body(body)
                     .retrieve()
                     .body(GeminiResponse.class);
+        } catch (HttpStatusCodeException e) {
+            // 429 (rate limited) and 5xx (Gemini's side) can clear up; other 4xx are our bug or a bad key.
+            int status = e.getStatusCode().value();
+            boolean retryable = status == 429 || e.getStatusCode().is5xxServerError();
+            throw new LlmException("Gemini returned HTTP " + status, retryable, e);
         } catch (RestClientException e) {
-            throw new LlmException("Gemini request failed: " + e.getMessage(), e);
+            // Timeouts, dropped connections, unreadable responses.
+            throw new LlmException("Gemini request failed: " + e.getMessage(), true, e);
         }
 
         if (response == null) {
-            throw new LlmException("Gemini returned an empty body");
+            throw new LlmException("Gemini returned an empty body", true);
         }
         if (response.promptFeedback() != null && response.promptFeedback().blockReason() != null) {
-            throw new LlmException("Gemini blocked the prompt: " + response.promptFeedback().blockReason());
+            throw new LlmException("Gemini blocked the prompt: " + response.promptFeedback().blockReason(), false);
         }
         if (response.candidates() == null || response.candidates().isEmpty()) {
-            throw new LlmException("Gemini returned no candidates");
+            throw new LlmException("Gemini returned no candidates", true);
         }
         Candidate candidate = response.candidates().getFirst();
         if (!"STOP".equals(candidate.finishReason())) {
-            throw new LlmException("Gemini stopped early: " + candidate.finishReason());
+            throw new LlmException("Gemini stopped early: " + candidate.finishReason(),
+                    !CONTENT_BLOCKS.contains(candidate.finishReason()));
         }
         if (candidate.content() == null || candidate.content().parts() == null) {
-            throw new LlmException("Gemini returned no content");
+            throw new LlmException("Gemini returned no content", true);
         }
 
         // Skip "thought" parts some models add; join the answer parts.
@@ -117,5 +130,10 @@ public class GeminiPlaylistGenerator implements PlaylistGenerator {
                 .map(Part::text)
                 .collect(Collectors.joining());
         return parser.parse(text);
+    }
+
+    /** Swap angle brackets for look-alikes so a mood can't close the &lt;mood&gt; tag and smuggle in instructions. */
+    private static String fence(String mood) {
+        return mood.replace('<', '‹').replace('>', '›');
     }
 }

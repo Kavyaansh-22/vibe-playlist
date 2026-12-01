@@ -17,17 +17,20 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import dev.vibeplaylist.TestcontainersConfiguration;
 import dev.vibeplaylist.llm.GeneratedPlaylist;
 import dev.vibeplaylist.llm.LlmException;
 import dev.vibeplaylist.llm.PlaylistGenerator;
 
 /** Full HTTP → service → Postgres round trip. Only the LLM (external, paid, slow) is faked. */
 @SpringBootTest
+@Import(TestcontainersConfiguration.class)
 @AutoConfigureMockMvc
 class PlaylistApiTest {
 
@@ -71,15 +74,43 @@ class PlaylistApiTest {
                 .andExpect(jsonPath("$.tracks.length()").value(10))
                 .andExpect(jsonPath("$.tracks[0].title").value("Song 1"))
                 .andExpect(jsonPath("$.tracks[9].artist").value("Artist 10"))
+                .andExpect(jsonPath("$.source").value("LLM"))
                 .andExpect(jsonPath("$.createdAt").isNotEmpty());
     }
 
     @Test
     void blankMoodIsRejectedBeforeCallingTheLlm() throws Exception {
         mvc.perform(post("/api/playlists").contentType(MediaType.APPLICATION_JSON).content(moodBody("   ")))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(header().string("Content-Type", "application/problem+json"))
+                .andExpect(jsonPath("$.errors[0].field").value("mood"))
+                .andExpect(jsonPath("$.errors[0].message").value("Tell us your mood"));
 
         verify(generator, never()).generate(anyString());
+    }
+
+    @Test
+    void malformedJsonIs400ProblemJson() throws Exception {
+        mvc.perform(post("/api/playlists").contentType(MediaType.APPLICATION_JSON).content("{\"mood\": "))
+                .andExpect(status().isBadRequest())
+                .andExpect(header().string("Content-Type", "application/problem+json"));
+    }
+
+    @Test
+    void wrongMethodIs405ProblemJson() throws Exception {
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/playlists/abcdefgh"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(header().string("Content-Type", "application/problem+json"));
+    }
+
+    @Test
+    void unexpectedErrorIs500WithoutLeakingInternals() throws Exception {
+        when(generator.generate(anyString())).thenThrow(new IllegalStateException("connection to db-host:5432 refused"));
+
+        mvc.perform(post("/api/playlists").contentType(MediaType.APPLICATION_JSON).content(moodBody("chill")))
+                .andExpect(status().isInternalServerError())
+                .andExpect(header().string("Content-Type", "application/problem+json"))
+                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("db-host"))));
     }
 
     @Test
@@ -97,15 +128,21 @@ class PlaylistApiTest {
     }
 
     @Test
-    void llmFailureReturns502AndSavesNothing() throws Exception {
-        when(generator.generate(anyString())).thenThrow(new LlmException("Gemini stopped early: MAX_TOKENS"));
+    void llmFailureStillGivesAShareableFallbackPlaylist() throws Exception {
+        when(generator.generate(anyString())).thenThrow(new LlmException("Gemini returned HTTP 503", true));
         long before = repository.count();
 
-        mvc.perform(post("/api/playlists").contentType(MediaType.APPLICATION_JSON).content(moodBody("exam ke pehle wali raat")))
-                .andExpect(status().isBadGateway())
-                .andExpect(header().string("Content-Type", "application/problem+json"))
-                .andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("MAX_TOKENS"))));
+        String location = mvc.perform(post("/api/playlists")
+                        .contentType(MediaType.APPLICATION_JSON).content(moodBody("exam ke pehle wali raat")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.source").value("FALLBACK"))
+                .andExpect(jsonPath("$.name").value("Deep Focus"))
+                .andExpect(jsonPath("$.mood").value("exam ke pehle wali raat"))
+                .andReturn().getResponse().getHeader("Location");
 
-        assertThat(repository.count()).isEqualTo(before);
+        assertThat(repository.count()).isEqualTo(before + 1);
+        mvc.perform(get(location))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.source").value("FALLBACK"));
     }
 }

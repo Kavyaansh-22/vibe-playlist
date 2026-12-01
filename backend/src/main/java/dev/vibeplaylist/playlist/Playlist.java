@@ -8,6 +8,8 @@ import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -34,6 +36,10 @@ public class Playlist {
     @Column(nullable = false)
     private String description;
 
+    @Enumerated(EnumType.STRING) // stored as 'LLM' / 'FALLBACK', not 0 / 1, so reordering the enum can't corrupt data
+    @Column(nullable = false, updatable = false)
+    private PlaylistSource source;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -45,8 +51,9 @@ public class Playlist {
 
     protected Playlist() {} // JPA needs a no-arg constructor to build objects from rows
 
-    public Playlist(String slug, String mood, String name, String description, List<Track> tracks) {
+    public Playlist(String slug, String mood, String name, String description, List<Track> tracks, PlaylistSource source) {
         this.slug = slug;
+        this.source = source;
         this.mood = mood;
         this.name = name;
         this.description = description;
@@ -58,6 +65,7 @@ public class Playlist {
     public String getMood() { return mood; }
     public String getName() { return name; }
     public String getDescription() { return description; }
+    public PlaylistSource getSource() { return source; }
     public Instant getCreatedAt() { return createdAt; }
     public List<Track> getTracks() { return tracks; }
 }

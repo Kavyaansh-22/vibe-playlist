@@ -38,13 +38,13 @@ public class PlaylistParser {
         try {
             raw = JSON.readValue(json, RawPlaylist.class);
         } catch (JacksonException e) {
-            throw new LlmException("LLM response is not valid playlist JSON", e);
+            throw new LlmException("LLM response is not valid playlist JSON", true, e);
         }
         if (raw == null || isBlank(raw.name())) {
-            throw new LlmException("LLM response has no playlist name");
+            throw new LlmException("LLM response has no playlist name", true);
         }
         if (raw.tracks() == null) {
-            throw new LlmException("LLM response has no tracks");
+            throw new LlmException("LLM response has no tracks", true);
         }
 
         List<Track> tracks = new ArrayList<>();
@@ -59,7 +59,7 @@ public class PlaylistParser {
             }
         }
         if (tracks.size() < MIN_TRACKS) {
-            throw new LlmException("LLM returned only " + tracks.size() + " usable tracks");
+            throw new LlmException("LLM returned only " + tracks.size() + " usable tracks", true);
         }
 
         String description = raw.description() == null ? "" : raw.description();
