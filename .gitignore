@@ -1,0 +1,22 @@
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+
+# Secrets (never commit real keys)
+.env
+.env.*
+!.env.example
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# Frontend (Phase 10)
+node_modules/
+dist/
+
+# Claude notes (local only)
+.claude/napkin.md
+
+# Personal project brief (local only)
+HANDOVER.md

@@ -1,0 +1,38 @@
+# Values in ${NAME:default} come from environment variables, falling back to the
+# local-dev default after the colon. In production, set the env vars instead.
+spring:
+  application:
+    name: vibe-playlist
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/vibeplaylist}
+    username: ${DB_USER:vibe}
+    password: ${DB_PASSWORD:vibe}
+
+  jpa:
+    # Flyway owns the schema; Hibernate only checks that entities match it.
+    hibernate:
+      ddl-auto: validate
+    # Close the DB connection when the service method ends, not when the HTTP
+    # response is written. Avoids hidden lazy-loading queries in controllers.
+    open-in-view: false
+
+  flyway:
+    locations: classpath:db/migration
+
+  mvc:
+    # Errors come back as RFC 9457 "problem details" JSON instead of an HTML page.
+    problemdetails:
+      enabled: true
+
+server:
+  port: ${PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: always
