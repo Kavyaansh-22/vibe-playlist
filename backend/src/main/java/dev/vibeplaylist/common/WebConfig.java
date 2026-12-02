@@ -39,7 +39,7 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        registry.addInterceptor(new RateLimitInterceptor(allRequests, generation, roomPolls)).addPathPatterns("/api/**");
+        registry.addInterceptor(new RateLimitInterceptor(allRequests, generation, roomPolls)).addPathPatterns("/api/**", "/p/**");
     }
 
     /** Every 5 minutes, drop IPs with no recent requests so memory stays bounded. */

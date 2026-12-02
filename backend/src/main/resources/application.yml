@@ -34,6 +34,8 @@ server:
 app:
   # Guest cookie only over HTTPS. false for http://localhost; set SECURE_COOKIES=true in production.
   secure-cookies: ${SECURE_COOKIES:false}
+  # Where people reach this app; used in share links and on cards.
+  public-url: ${PUBLIC_URL:http://localhost:8080}
 
 cache:
   ttl: 7d # how long a mood reuses its Gemini result

@@ -7,7 +7,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 /**
- * Runs before every /api controller method (a Spring MVC "interceptor"). Per-IP limits:
+ * Runs before every /api and /p controller method (a Spring MVC "interceptor"). Per-IP limits:
  * a generous one for all requests, a tight one for generating playlists, which costs an LLM
  * call, and a higher one of their own for room polls. Throwing here skips the controller;
  * ApiExceptionHandler turns it into a 429.
