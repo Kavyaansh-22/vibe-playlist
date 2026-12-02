@@ -37,7 +37,7 @@ class QuotaServiceTest {
     private final MutableClock clock = new MutableClock(Instant.parse("2026-12-02T16:30:00Z"));
 
     private QuotaService quota() {
-        return new QuotaService(jdbc, clock, new LimitProperties(5, 3, 60, IST));
+        return new QuotaService(jdbc, clock, new LimitProperties(5, 3, 60, 240, IST));
     }
 
     private static String newGuest() {

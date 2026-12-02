@@ -22,11 +22,13 @@ public class WebConfig implements WebMvcConfigurer {
 
     private final SlidingWindowRateLimiter allRequests;
     private final SlidingWindowRateLimiter generation;
+    private final SlidingWindowRateLimiter roomPolls;
 
     public WebConfig(LimitProperties limits, Clock clock) {
         Duration minute = Duration.ofMinutes(1);
         this.allRequests = new SlidingWindowRateLimiter(limits.requestsPerMinute(), minute, clock);
         this.generation = new SlidingWindowRateLimiter(limits.generatePerMinute(), minute, clock);
+        this.roomPolls = new SlidingWindowRateLimiter(limits.roomPollsPerMinute(), minute, clock);
     }
 
     /** A Filter bean is applied to every request automatically. */
@@ -37,7 +39,7 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
-        registry.addInterceptor(new RateLimitInterceptor(allRequests, generation)).addPathPatterns("/api/**");
+        registry.addInterceptor(new RateLimitInterceptor(allRequests, generation, roomPolls)).addPathPatterns("/api/**");
     }
 
     /** Every 5 minutes, drop IPs with no recent requests so memory stays bounded. */
@@ -45,5 +47,6 @@ public class WebConfig implements WebMvcConfigurer {
     void evictIdleRateLimitKeys() {
         allRequests.evictIdle();
         generation.evictIdle();
+        roomPolls.evictIdle();
     }
 }

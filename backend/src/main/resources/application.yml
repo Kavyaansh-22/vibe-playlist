@@ -38,10 +38,16 @@ app:
 cache:
   ttl: 7d # how long a mood reuses its Gemini result
 
+rooms:
+  ttl: 24h
+  max-members: 8
+  max-generations: 3
+
 limits:
   daily-playlists: 5
   generate-per-minute: 3
   requests-per-minute: 60
+  room-polls-per-minute: 240 # 8 friends on one Wi-Fi, polling every 2 seconds
   zone: Asia/Kolkata
 
 gemini:

@@ -212,4 +212,36 @@ class LimitsApiTest {
                 .andExpect(jsonPath("$.source").value("LLM"))
                 .andExpect(jsonPath("$.name").value("Recovered"));
     }
+
+    @Test
+    void encodedUrlDoesNotDodgeTheGenerationLimit() throws Exception {
+        for (int i = 0; i < 3; i++) {
+            mvc.perform(generate(guest(), ip)).andExpect(status().isCreated());
+        }
+
+        mvc.perform(post(java.net.URI.create("/api/%70laylists")).cookie(guest()).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"mood\":\"" + freshMood() + "\"}").with(r -> { r.setRemoteAddr(ip); return r; }))
+                .andExpect(status().isTooManyRequests());
+    }
+
+    @Test
+    void generatingInARoomCountsTowardTheGenerationLimit() throws Exception {
+        for (int i = 0; i < 3; i++) {
+            mvc.perform(generate(guest(), ip)).andExpect(status().isCreated());
+        }
+
+        mvc.perform(post("/api/rooms/ZZZZZZ/generate").cookie(guest()).with(r -> { r.setRemoteAddr(ip); return r; }))
+                .andExpect(status().isTooManyRequests());
+    }
+
+    /** Eight friends on one Wi-Fi share an IP and each poll every 3 seconds: 160 a minute. */
+    @Test
+    void pollingARoomHasItsOwnHigherLimit() throws Exception {
+        for (int i = 0; i < 240; i++) {
+            mvc.perform(get("/api/rooms/ZZZZZZ").with(r -> { r.setRemoteAddr(ip); return r; })).andExpect(status().isNotFound());
+        }
+
+        mvc.perform(get("/api/rooms/ZZZZZZ").with(r -> { r.setRemoteAddr(ip); return r; })).andExpect(status().isTooManyRequests());
+        mvc.perform(quota(guest())).andExpect(status().isOk()); // other requests still have their own budget
+    }
 }

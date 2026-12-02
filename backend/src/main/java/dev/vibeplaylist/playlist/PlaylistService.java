@@ -58,27 +58,37 @@ public class PlaylistService {
             return save(cleanMood, cached.get(), PlaylistSource.LLM);
         }
 
+        Generated made = generate(cleanMood, languages, guestId);
+        if (made.source() == PlaylistSource.LLM) { // never a fallback: the next try should reach Gemini again
+            cache.put(cleanMood, languages, made.playlist());
+        }
+        return save(cleanMood, made.playlist(), made.source());
+    }
+
+    /**
+     * One playlist for several moods (one numbered line each), paid for by the host. Not cached:
+     * the same group rarely comes back, and regenerating should give something new.
+     */
+    public PlaylistResponse createForGroup(String moods, String label, Set<SongLanguage> languages, String hostGuestId) {
+        Generated made = generate(moods, languages, hostGuestId);
+        return save(label, made.playlist(), made.source());
+    }
+
+    private record Generated(GeneratedPlaylist playlist, PlaylistSource source) {}
+
+    private Generated generate(String mood, Set<SongLanguage> languages, String guestId) {
         // Take a quota slot first (throws 429 if none left), give it back unless the LLM delivered.
         Reservation reservation = quota.reserve(guestId);
-        GeneratedPlaylist generated;
-        PlaylistSource source;
         try {
-            generated = generator.generate(cleanMood, languages); // already retried inside if the failure was transient
-            source = PlaylistSource.LLM;
+            return new Generated(generator.generate(mood, languages), PlaylistSource.LLM); // already retried inside
         } catch (LlmException e) {
             quota.release(reservation); // a fallback mix costs nothing
             log.warn("LLM failed, serving fallback playlist (retryable={}): {}", e.isRetryable(), e.getMessage());
-            generated = fallbacks.pick(cleanMood, languages);
-            source = PlaylistSource.FALLBACK;
+            return new Generated(fallbacks.pick(mood, languages), PlaylistSource.FALLBACK);
         } catch (RuntimeException e) {
             quota.release(reservation); // unexpected error: the user got nothing, so don't charge them
             throw e;
         }
-
-        if (source == PlaylistSource.LLM) { // never a fallback: the next try should reach Gemini again
-            cache.put(cleanMood, languages, generated);
-        }
-        return save(cleanMood, generated, source);
     }
 
     /**
