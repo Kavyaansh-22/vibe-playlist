@@ -29,12 +29,12 @@ import dev.vibeplaylist.playlist.Track;
 @Component
 public class CardRenderer {
 
-    // The look: minimal dark with a cyan-blue glow. Restyle here.
-    private static final Color BACKGROUND = new Color(0x0b0f14);
-    private static final Color CYAN = new Color(0x22d3ee);
-    private static final Color BLUE = new Color(0x2563eb);
+    // The look: near-black with an orange circle, like the site. Restyle here.
+    private static final Color BACKGROUND = new Color(0x111111);
+    private static final Color ORANGE = new Color(0xff9838);
+    private static final Color EMBER = new Color(0xc94b12);
     private static final Color INK = Color.WHITE;
-    private static final Color MUTED = new Color(0x9aa7b4);
+    private static final Color MUTED = new Color(0xb0b0b0);
     private static final Color HAIRLINE = new Color(255, 255, 255, 40);
 
     private static final Font DISPLAY = font("FunnelDisplay.ttf");
@@ -68,7 +68,7 @@ public class CardRenderer {
 
     private void story(Graphics2D g, PlaylistResponse p) {
         int x = 96, width = 1080 - 2 * x;
-        text(g, "vibe playlist", MONO, 32, CYAN, x, 130, width, 1);
+        text(g, "vibe playlist", MONO, 32, ORANGE, x, 130, width, 1);
         float y = title(g, p.name(), 124, 76, x, 230, width, 3);
         text(g, p.mood(), SANS, 44, MUTED, x, y + 28, width, 3);
 
@@ -81,25 +81,25 @@ public class CardRenderer {
             text(g, song.artist(), SANS, 32, MUTED, x, row + 72, width, 1);
             row += 132;
         }
-        text(g, link + "/p/" + p.slug(), MONO, 30, CYAN, x, 1780, width, 1);
+        text(g, link + "/p/" + p.slug(), MONO, 30, ORANGE, x, 1780, width, 1);
     }
 
     private void preview(Graphics2D g, PlaylistResponse p) {
         int x = 80, width = 1200 - 2 * x;
-        text(g, "vibe playlist", MONO, 26, CYAN, x, 70, width, 1);
+        text(g, "vibe playlist", MONO, 26, ORANGE, x, 70, width, 1);
         float y = title(g, p.name(), 92, 56, x, 126, width, 2);
         text(g, p.mood(), SANS, 34, MUTED, x, y + 14, width, 2);
         String songs = p.tracks().stream().map(Track::title).collect(Collectors.joining("  /  "));
         text(g, songs, SANS, 30, INK, x, 456, width, 1);
-        text(g, link + "/p/" + p.slug(), MONO, 26, CYAN, x, 528, width, 1);
+        text(g, link + "/p/" + p.slug(), MONO, 26, ORANGE, x, 528, width, 1);
     }
 
     private static void background(Graphics2D g, CardFormat f) {
         g.setColor(BACKGROUND);
         g.fillRect(0, 0, f.width, f.height);
-        glow(g, f, f.width * 0.95f, f.height * 0.02f, Math.max(f.width, f.height) * 0.62f, CYAN, 120);
-        glow(g, f, f.width * 0.05f, f.height * 0.30f, Math.max(f.width, f.height) * 0.50f, BLUE, 105);
-        glow(g, f, f.width * 0.85f, f.height * 1.02f, Math.max(f.width, f.height) * 0.42f, BLUE, 90);
+        glow(g, f, f.width * 0.95f, f.height * 0.02f, Math.max(f.width, f.height) * 0.62f, ORANGE, 120);
+        glow(g, f, f.width * 0.05f, f.height * 0.30f, Math.max(f.width, f.height) * 0.50f, EMBER, 105);
+        glow(g, f, f.width * 0.85f, f.height * 1.02f, Math.max(f.width, f.height) * 0.42f, EMBER, 90);
     }
 
     private static void glow(Graphics2D g, CardFormat f, float x, float y, float radius, Color color, int alpha) {

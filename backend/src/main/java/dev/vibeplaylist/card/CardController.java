@@ -20,6 +20,7 @@ import org.springframework.web.util.HtmlUtils;
 
 import dev.vibeplaylist.playlist.PlaylistResponse;
 import dev.vibeplaylist.playlist.PlaylistService;
+import dev.vibeplaylist.web.PageShell;
 
 /** Picture cards, and the share link whose tags make chat apps show one. */
 @RestController
@@ -30,12 +31,15 @@ public class CardController {
     private final PlaylistService playlists;
     private final CardRenderer renderer;
     private final String publicUrl;
+    private final PageShell shell;
     private final LruCache<Key, byte[]> cards = new LruCache<>(32); // under ~1 MB each
 
-    public CardController(PlaylistService playlists, CardRenderer renderer, @Value("${app.public-url}") String publicUrl) {
+    public CardController(PlaylistService playlists, CardRenderer renderer, @Value("${app.public-url}") String publicUrl,
+                          PageShell shell) {
         this.playlists = playlists;
         this.renderer = renderer;
         this.publicUrl = publicUrl;
+        this.shell = shell;
     }
 
     @GetMapping("/api/playlists/{slug}/card.png")
@@ -73,7 +77,7 @@ public class CardController {
 
     /**
      * Chat apps read these Open Graph tags but don't run JavaScript, so the server writes them.
-     * The plain list underneath is a placeholder until the real page in Phase 10.
+     * The plain list is what people without JavaScript see; the app replaces it.
      */
     @GetMapping(value = "/p/{slug}", produces = MediaType.TEXT_HTML_VALUE)
     public String sharePage(@PathVariable String slug) {
@@ -82,12 +86,7 @@ public class CardController {
                 .map(t -> "<li><a href=\"" + HtmlUtils.htmlEscape(t.spotifySearchUrl()) + "\" target=\"_blank\" rel=\"noopener noreferrer\">"
                         + HtmlUtils.htmlEscape(t.title() + " - " + t.artist()) + "</a></li>")
                 .reduce("", String::concat);
-        return """
-                <!doctype html>
-                <html lang="en">
-                <head>
-                <meta charset="utf-8">
-                <meta name="viewport" content="width=device-width, initial-scale=1">
+        String head = """
                 <title>%1$s</title>
                 <meta property="og:type" content="website">
                 <meta property="og:title" content="%1$s">
@@ -97,10 +96,9 @@ public class CardController {
                 <meta property="og:image:width" content="1200">
                 <meta property="og:image:height" content="630">
                 <meta name="twitter:card" content="summary_large_image">
-                </head>
-                <body><h1>%1$s</h1><p>%2$s</p><ol>%5$s</ol></body>
-                </html>
                 """.formatted(HtmlUtils.htmlEscape(p.name()), HtmlUtils.htmlEscape(p.description()),
-                HtmlUtils.htmlEscape(publicUrl), HtmlUtils.htmlEscape(p.slug()), songs);
+                HtmlUtils.htmlEscape(publicUrl), HtmlUtils.htmlEscape(p.slug()));
+        return shell.fill(head, "<h1>" + HtmlUtils.htmlEscape(p.name()) + "</h1><p>"
+                + HtmlUtils.htmlEscape(p.description()) + "</p><ol>" + songs + "</ol>");
     }
 }

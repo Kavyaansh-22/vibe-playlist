@@ -20,3 +20,6 @@ dist/
 
 # Personal project brief (local only)
 HANDOVER.md
+
+# Built frontend, copied into the backend by "npm run build"
+backend/src/main/resources/static/

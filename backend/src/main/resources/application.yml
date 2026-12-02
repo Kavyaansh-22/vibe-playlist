@@ -69,7 +69,7 @@ spotify:
   client-id: ${SPOTIFY_CLIENT_ID:}
   client-secret: ${SPOTIFY_CLIENT_SECRET:}
   redirect-uri: ${SPOTIFY_REDIRECT_URI:http://127.0.0.1:8080/auth/spotify/callback} # must match the Spotify dashboard exactly
-  after-login: ${SPOTIFY_AFTER_LOGIN:/api/me} # the frontend's page from Phase 10 on
+  after-login: ${SPOTIFY_AFTER_LOGIN:/me} # the page for "my playlists"
 
 management:
   endpoints:
