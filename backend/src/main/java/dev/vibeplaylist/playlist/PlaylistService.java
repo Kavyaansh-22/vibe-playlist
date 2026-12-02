@@ -1,10 +1,13 @@
 package dev.vibeplaylist.playlist;
 
+import java.util.Optional;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import dev.vibeplaylist.cache.PlaylistCache;
 import dev.vibeplaylist.llm.GeneratedPlaylist;
 import dev.vibeplaylist.llm.LlmException;
 import dev.vibeplaylist.llm.PlaylistGenerator;
@@ -21,15 +24,18 @@ public class PlaylistService {
     private final PlaylistRepository repository;
     private final SlugGenerator slugs;
     private final QuotaService quota;
+    private final PlaylistCache cache;
 
     // Spring sees this constructor and passes in the matching beans ("dependency injection").
     public PlaylistService(PlaylistGenerator generator, FallbackPlaylists fallbacks,
-                           PlaylistRepository repository, SlugGenerator slugs, QuotaService quota) {
+                           PlaylistRepository repository, SlugGenerator slugs, QuotaService quota,
+                           PlaylistCache cache) {
         this.generator = generator;
         this.fallbacks = fallbacks;
         this.repository = repository;
         this.slugs = slugs;
         this.quota = quota;
+        this.cache = cache;
     }
 
     /**
@@ -38,6 +44,12 @@ public class PlaylistService {
      */
     public PlaylistResponse create(String mood, String guestId) {
         String cleanMood = mood.strip();
+
+        // A cached mood costs no LLM call, so it costs no quota either.
+        Optional<GeneratedPlaylist> cached = cache.find(cleanMood);
+        if (cached.isPresent()) {
+            return save(cleanMood, cached.get(), PlaylistSource.LLM);
+        }
 
         // Take a quota slot first (throws 429 if none left), give it back unless the LLM delivered.
         Reservation reservation = quota.reserve(guestId);
@@ -56,13 +68,21 @@ public class PlaylistService {
             throw e;
         }
 
+        if (source == PlaylistSource.LLM) { // never a fallback: the next try should reach Gemini again
+            cache.put(cleanMood, generated);
+        }
+        return save(cleanMood, generated, source);
+    }
+
+    /** Every request gets its own row and share link, even when the songs came from the cache. */
+    private PlaylistResponse save(String mood, GeneratedPlaylist generated, PlaylistSource source) {
         String slug;
         do {
             slug = slugs.next();
         } while (repository.existsBySlug(slug)); // a clash is ~impossible; the UNIQUE constraint is the real guard
 
         Playlist saved = repository.save(new Playlist(
-                slug, cleanMood, generated.name(), generated.description(), generated.tracks(), source));
+                slug, mood, generated.name(), generated.description(), generated.tracks(), source));
         return PlaylistResponse.from(saved);
     }
 

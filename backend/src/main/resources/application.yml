@@ -35,6 +35,9 @@ app:
   # Guest cookie only over HTTPS. false for http://localhost; set SECURE_COOKIES=true in production.
   secure-cookies: ${SECURE_COOKIES:false}
 
+cache:
+  ttl: 7d # how long a mood reuses its Gemini result
+
 limits:
   daily-playlists: 5
   generate-per-minute: 3

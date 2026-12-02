@@ -61,9 +61,18 @@ class LimitsApiTest {
         return new Cookie("vp_guest", UUID.randomUUID().toString());
     }
 
+    /** A mood nobody has used before, so the cache can't answer it. */
+    private static String freshMood() {
+        return "mood " + UUID.randomUUID();
+    }
+
     private MockHttpServletRequestBuilder generate(Cookie guest, String fromIp) {
+        return generate(guest, fromIp, freshMood());
+    }
+
+    private MockHttpServletRequestBuilder generate(Cookie guest, String fromIp, String mood) {
         return post("/api/playlists").cookie(guest).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"mood\":\"chill\"}")
+                .content("{\"mood\":\"" + mood + "\"}")
                 .with(r -> { r.setRemoteAddr(fromIp); return r; });
     }
 
@@ -147,5 +156,51 @@ class LimitsApiTest {
         mvc.perform(get("/api/ping").with(r -> { r.setRemoteAddr(ip); return r; }))
                 .andExpect(status().isTooManyRequests())
                 .andExpect(header().exists("Retry-After"));
+    }
+
+    @Test
+    void sameMoodReusesTheResultUnderANewLinkWithoutChargingQuota() throws Exception {
+        String mood = freshMood();
+        Cookie second = guest();
+
+        String firstLink = mvc.perform(generate(guest(), ip, mood))
+                .andExpect(status().isCreated()).andReturn().getResponse().getHeader("Location");
+        String secondLink = mvc.perform(generate(second, ip, mood.toUpperCase() + "!!"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.mood").value(mood.toUpperCase() + "!!")) // their own wording is kept
+                .andExpect(jsonPath("$.source").value("LLM"))
+                .andExpect(jsonPath("$.tracks.length()").value(10))
+                .andExpect(jsonPath("$.tracks[9].title").value("Song 10"))
+                .andReturn().getResponse().getHeader("Location");
+
+        assertThat(secondLink).isNotEqualTo(firstLink);
+        verify(generator, times(1)).generate(anyString());
+        mvc.perform(quota(second)).andExpect(jsonPath("$.used").value(0));
+    }
+
+    @Test
+    void guestWithNoQuotaLeftStillGetsACachedMood() throws Exception {
+        String mood = freshMood();
+        mvc.perform(generate(guest(), ip + "-other", mood)).andExpect(status().isCreated());
+        Cookie guest = guest();
+        for (int i = 0; i < 5; i++) {
+            mvc.perform(generate(guest, ip + "-" + i)).andExpect(status().isCreated());
+        }
+
+        mvc.perform(generate(guest, ip, mood)).andExpect(status().isCreated());
+    }
+
+    @Test
+    void fallbackPlaylistIsNotCached() throws Exception {
+        String mood = freshMood();
+        List<Track> tracks = List.of(new Track("Real", "Artist"));
+        when(generator.generate(mood))
+                .thenThrow(new LlmException("Gemini returned HTTP 503", true))
+                .thenReturn(new GeneratedPlaylist("Recovered", "Desc", tracks));
+
+        mvc.perform(generate(guest(), ip, mood)).andExpect(jsonPath("$.source").value("FALLBACK"));
+        mvc.perform(generate(guest(), ip, mood))
+                .andExpect(jsonPath("$.source").value("LLM"))
+                .andExpect(jsonPath("$.name").value("Recovered"));
     }
 }
