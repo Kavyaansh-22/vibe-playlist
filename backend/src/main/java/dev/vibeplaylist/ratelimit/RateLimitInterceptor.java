@@ -7,9 +7,9 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 /**
- * Runs before every /api and /p controller method (a Spring MVC "interceptor"). Per-IP limits:
+ * Runs before every /api, /p and /auth controller method (a Spring MVC "interceptor"). Per-IP limits:
  * a generous one for all requests, a tight one for generating playlists, which costs an LLM
- * call, and a higher one of their own for room polls. Throwing here skips the controller;
+ * call, and exporting them, which costs up to 17 Spotify calls, and a higher one of their own for room polls. Throwing here skips the controller;
  * ApiExceptionHandler turns it into a 429.
  */
 public class RateLimitInterceptor implements HandlerInterceptor {
@@ -37,7 +37,8 @@ public class RateLimitInterceptor implements HandlerInterceptor {
             return true;
         }
         check(allRequests.tryAcquire(ip));
-        if (route.equals("POST /api/playlists") || route.equals("POST /api/rooms/{code}/generate")) {
+        if (route.equals("POST /api/playlists") || route.equals("POST /api/rooms/{code}/generate")
+                || route.equals("POST /api/playlists/{slug}/export/spotify")) {
             check(generation.tryAcquire(ip));
         }
         return true;

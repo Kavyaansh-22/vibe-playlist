@@ -55,14 +55,14 @@ public class PlaylistService {
         Optional<GeneratedPlaylist> cached = cache.find(cleanMood, languages)
                 .flatMap(playlist -> recheck(cleanMood, languages, playlist));
         if (cached.isPresent()) {
-            return save(cleanMood, cached.get(), PlaylistSource.LLM);
+            return save(cleanMood, cached.get(), PlaylistSource.LLM, guestId);
         }
 
         Generated made = generate(cleanMood, languages, guestId);
         if (made.source() == PlaylistSource.LLM) { // never a fallback: the next try should reach Gemini again
             cache.put(cleanMood, languages, made.playlist());
         }
-        return save(cleanMood, made.playlist(), made.source());
+        return save(cleanMood, made.playlist(), made.source(), guestId);
     }
 
     /**
@@ -71,7 +71,7 @@ public class PlaylistService {
      */
     public PlaylistResponse createForGroup(String moods, String label, Set<SongLanguage> languages, String hostGuestId) {
         Generated made = generate(moods, languages, hostGuestId);
-        return save(label, made.playlist(), made.source());
+        return save(label, made.playlist(), made.source(), hostGuestId);
     }
 
     private record Generated(GeneratedPlaylist playlist, PlaylistSource source) {}
@@ -108,14 +108,14 @@ public class PlaylistService {
     }
 
     /** Every request gets its own row and share link, even when the songs came from the cache. */
-    private PlaylistResponse save(String mood, GeneratedPlaylist generated, PlaylistSource source) {
+    private PlaylistResponse save(String mood, GeneratedPlaylist generated, PlaylistSource source, String guestId) {
         String slug;
         do {
             slug = slugs.next();
         } while (repository.existsBySlug(slug)); // a clash is ~impossible; the UNIQUE constraint is the real guard
 
         Playlist saved = repository.save(new Playlist(
-                slug, mood, generated.name(), generated.description(), generated.tracks(), source));
+                slug, mood, generated.name(), generated.description(), generated.tracks(), source, guestId));
         return PlaylistResponse.from(saved);
     }
 

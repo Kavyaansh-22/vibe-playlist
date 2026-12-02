@@ -50,7 +50,7 @@ class CardApiTest {
 
     private String saved(String name, String mood) {
         String slug = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
-        return playlists.save(new Playlist(slug, mood, name, "Rain & chai", List.of(new Track("Tum Se Hi", "Mohit")), PlaylistSource.LLM))
+        return playlists.save(new Playlist(slug, mood, name, "Rain & chai", List.of(new Track("Tum Se Hi", "Mohit")), PlaylistSource.LLM, null))
                 .getSlug();
     }
 

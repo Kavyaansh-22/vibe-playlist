@@ -30,12 +30,20 @@ spring:
 
 server:
   port: ${PORT:8080}
+  servlet:
+    session: # holds Spotify logins, in memory only
+      timeout: 12h
+      tracking-modes: cookie # never put the session ID in a URL
+      cookie:
+        http-only: true
+        same-site: lax # still sent when Spotify redirects back, but not on cross-site POSTs
+        secure: ${SECURE_COOKIES:false}
 
 app:
   # Guest cookie only over HTTPS. false for http://localhost; set SECURE_COOKIES=true in production.
   secure-cookies: ${SECURE_COOKIES:false}
   # Where people reach this app; used in share links and on cards.
-  public-url: ${PUBLIC_URL:http://localhost:8080}
+  public-url: ${PUBLIC_URL:http://127.0.0.1:8080} # not localhost: Spotify login comes back to 127.0.0.1, and cookies don't cross
 
 cache:
   ttl: 7d # how long a mood reuses its Gemini result
@@ -55,6 +63,13 @@ limits:
 gemini:
   api-key: ${GEMINI_API_KEY:}
   model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
+
+spotify:
+  enabled: ${SPOTIFY_ENABLED:false} # the off switch: only 5 listed people can use export
+  client-id: ${SPOTIFY_CLIENT_ID:}
+  client-secret: ${SPOTIFY_CLIENT_SECRET:}
+  redirect-uri: ${SPOTIFY_REDIRECT_URI:http://127.0.0.1:8080/auth/spotify/callback} # must match the Spotify dashboard exactly
+  after-login: ${SPOTIFY_AFTER_LOGIN:/api/me} # the frontend's page from Phase 10 on
 
 management:
   endpoints:

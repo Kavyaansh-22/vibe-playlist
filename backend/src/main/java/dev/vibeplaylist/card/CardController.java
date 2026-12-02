@@ -79,7 +79,8 @@ public class CardController {
     public String sharePage(@PathVariable String slug) {
         PlaylistResponse p = playlists.get(slug);
         String songs = p.tracks().stream()
-                .map(t -> "<li>" + HtmlUtils.htmlEscape(t.title() + " - " + t.artist()) + "</li>")
+                .map(t -> "<li><a href=\"" + HtmlUtils.htmlEscape(t.spotifySearchUrl()) + "\" target=\"_blank\" rel=\"noopener noreferrer\">"
+                        + HtmlUtils.htmlEscape(t.title() + " - " + t.artist()) + "</a></li>")
                 .reduce("", String::concat);
         return """
                 <!doctype html>

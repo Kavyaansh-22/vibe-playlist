@@ -13,7 +13,7 @@ import dev.vibeplaylist.playlist.Track;
  * titles ("(From "Rockstar")") and list artists as groups ("Pritam &amp; Arijit Singh"),
  * so this compares the plain title and looks for one shared artist.
  */
-final class SongMatcher {
+public final class SongMatcher {
 
     private static final Pattern EXTRAS = Pattern.compile(
             "\\([^)]*\\)|\\[[^]]*]|\\s-\\s.*|\\s(?:feat|ft)\\b.*", Pattern.CASE_INSENSITIVE);
@@ -22,7 +22,7 @@ final class SongMatcher {
 
     private SongMatcher() {}
 
-    static boolean matches(Track wanted, String title, String artist) {
+    public static boolean matches(Track wanted, String title, String artist) {
         return sameTitle(plainTitle(wanted.title()), plainTitle(title)) && shareAnArtist(wanted.artist(), artist);
     }
 

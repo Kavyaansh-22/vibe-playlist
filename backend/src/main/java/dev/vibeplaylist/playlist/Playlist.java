@@ -43,6 +43,10 @@ public class Playlist {
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
+    /** The browser that made it; null for playlists from before owners were recorded. Never shown to others. */
+    @Column(updatable = false)
+    private String guestId;
+
     // Stored in playlist_track; "position" keeps the song order.
     @ElementCollection
     @CollectionTable(name = "playlist_track", joinColumns = @JoinColumn(name = "playlist_id"))
@@ -51,9 +55,11 @@ public class Playlist {
 
     protected Playlist() {} // JPA needs a no-arg constructor to build objects from rows
 
-    public Playlist(String slug, String mood, String name, String description, List<Track> tracks, PlaylistSource source) {
+    public Playlist(String slug, String mood, String name, String description, List<Track> tracks, PlaylistSource source,
+                    String guestId) {
         this.slug = slug;
         this.source = source;
+        this.guestId = guestId;
         this.mood = mood;
         this.name = name;
         this.description = description;

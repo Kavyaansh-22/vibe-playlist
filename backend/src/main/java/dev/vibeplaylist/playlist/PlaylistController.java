@@ -36,4 +36,16 @@ public class PlaylistController {
     public PlaylistResponse get(@PathVariable String slug) {
         return service.get(slug);
     }
+
+    /** For "Copy playlist as text". */
+    @GetMapping(value = "/{slug}/text", produces = "text/plain;charset=UTF-8")
+    public String text(@PathVariable String slug) {
+        PlaylistResponse playlist = service.get(slug);
+        StringBuilder text = new StringBuilder(playlist.name()).append("\n\n");
+        int number = 1;
+        for (Track track : playlist.tracks()) {
+            text.append(number++).append(". ").append(track.title()).append(" - ").append(track.artist()).append('\n');
+        }
+        return text.toString();
+    }
 }

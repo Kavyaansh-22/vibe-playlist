@@ -20,6 +20,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 
 import dev.vibeplaylist.quota.QuotaExceededException;
 import dev.vibeplaylist.ratelimit.RateLimitExceededException;
+import dev.vibeplaylist.spotify.SpotifyException;
 
 /**
  * One error format for the whole API: RFC 9457 problem+json
@@ -69,6 +70,28 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         problem.setTitle("Daily limit reached");
         problem.setProperty("resetsAt", e.getResetsAt());
         return tooManyRequests(problem, Duration.between(clock.instant(), e.getResetsAt()));
+    }
+
+    @ExceptionHandler(SpotifyException.class)
+    public ResponseEntity<ProblemDetail> spotify(SpotifyException e) {
+        return switch (e.getReason()) {
+            case LOGIN_NEEDED -> spotify(HttpStatus.UNAUTHORIZED, "Spotify login needed", "Connect Spotify to export this playlist.");
+            case LIMITED_BETA -> spotify(HttpStatus.FORBIDDEN, "Limited beta", "Spotify export is in limited beta.");
+            case NO_SONGS -> spotify(HttpStatus.CONFLICT, "No songs found", "Spotify has none of these songs.");
+            case UNAVAILABLE -> spotify(HttpStatus.BAD_GATEWAY, "Spotify unavailable", "Spotify didn't answer properly. Try again in a bit.");
+            case RATE_LIMITED -> {
+                ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS,
+                        "Spotify is busy. Try again in a moment.");
+                problem.setTitle("Too many requests");
+                yield tooManyRequests(problem, e.getRetryAfter());
+            }
+        };
+    }
+
+    private static ResponseEntity<ProblemDetail> spotify(HttpStatus status, String title, String detail) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
+        problem.setTitle(title);
+        return ResponseEntity.status(status).body(problem);
     }
 
     private static ResponseEntity<ProblemDetail> tooManyRequests(ProblemDetail problem, Duration wait) {

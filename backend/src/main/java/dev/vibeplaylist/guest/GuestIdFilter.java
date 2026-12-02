@@ -21,7 +21,7 @@ import jakarta.servlet.http.HttpServletResponse;
  * ID with {@code @RequestAttribute(GuestIdFilter.ATTRIBUTE)}.
  *
  * <p>Limit: clearing cookies gives a fresh ID and a fresh quota. The per-IP rate limiter
- * caps how fast that can be abused; real accounts arrive with Spotify login in Phase 9.
+ * caps how fast that can be abused; Spotify login adds accounts, but quotas stay per browser.
  */
 public class GuestIdFilter extends OncePerRequestFilter {
 
