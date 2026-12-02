@@ -2,6 +2,8 @@ package dev.vibeplaylist.web;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.forwardedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.Test;
@@ -33,5 +35,20 @@ class PagesApiTest {
     @Test
     void unknownApiAddressesStay404() throws Exception {
         mvc.perform(get("/api/nope")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void healthGivesNothingAway() throws Exception {
+        mvc.perform(get("/actuator/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("UP"))
+                .andExpect(jsonPath("$.components").doesNotExist());
+    }
+
+    @Test
+    void noOtherSiteMayFrameOurPages() throws Exception {
+        mvc.perform(get("/make"))
+                .andExpect(header().string("Content-Security-Policy", org.hamcrest.Matchers.containsString("frame-ancestors 'none'")))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"));
     }
 }

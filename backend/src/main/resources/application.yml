@@ -78,4 +78,4 @@ management:
         include: health
   endpoint:
     health:
-      show-details: always
+      show-details: never # "UP" or "DOWN" is enough for the host; details describe our server to strangers

@@ -33,8 +33,17 @@ public class WebConfig implements WebMvcConfigurer {
 
     /** A Filter bean is applied to every request automatically. */
     @Bean
-    GuestIdFilter guestIdFilter(@Value("${app.secure-cookies}") boolean secureCookies) {
+    GuestIdFilter guestIdFilter(@Value("${app.secure-cookies}") boolean secureCookies,
+                                @Value("${app.public-url}") String publicUrl) {
+        if (publicUrl.startsWith("https://") && !secureCookies) { // easy to forget when deploying, so refuse to start
+            throw new IllegalArgumentException("PUBLIC_URL is https but SECURE_COOKIES is not true");
+        }
         return new GuestIdFilter(secureCookies);
+    }
+
+    @Bean
+    SecurityHeadersFilter securityHeadersFilter() {
+        return new SecurityHeadersFilter();
     }
 
     @Override

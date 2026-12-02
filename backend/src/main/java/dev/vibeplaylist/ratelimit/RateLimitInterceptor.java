@@ -26,8 +26,8 @@ public class RateLimitInterceptor implements HandlerInterceptor {
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
-        // shortcut: getRemoteAddr is the proxy's IP behind a load balancer; set
-        // server.forward-headers-strategy when deploying (Phase 11) so it reads X-Forwarded-For safely.
+        // Behind a proxy this is the proxy's IP unless SERVER_FORWARD_HEADERS_STRATEGY=native is set (see README).
+        // Off by default: without a proxy, anyone could send a fake X-Forwarded-For and dodge the limits.
         String ip = request.getRemoteAddr();
 
         // The route Spring matched, not the raw URL: /api/%70laylists reaches the same controller.

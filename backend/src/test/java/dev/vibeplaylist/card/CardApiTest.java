@@ -32,7 +32,7 @@ import dev.vibeplaylist.playlist.PlaylistRepository;
 import dev.vibeplaylist.playlist.PlaylistSource;
 import dev.vibeplaylist.playlist.Track;
 
-@SpringBootTest(properties = {"limits.requests-per-minute=5", "app.public-url=https://vibe.example"})
+@SpringBootTest(properties = {"limits.requests-per-minute=5", "app.public-url=https://vibe.example", "app.secure-cookies=true"})
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 class CardApiTest {

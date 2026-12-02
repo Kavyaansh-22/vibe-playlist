@@ -1,6 +1,6 @@
 # Local development.
 #   docker compose up -d db           -> just Postgres (run the backend from your IDE / mvnw)
-#   docker compose --profile full up  -> Postgres + backend in Docker
+#   docker compose --profile full up  -> Postgres + the whole app in Docker
 services:
   db:
     image: postgres:18-alpine
@@ -20,7 +20,7 @@ services:
 
   backend:
     profiles: ["full"]
-    build: ./backend
+    build: .
     env_file:
       - path: ./backend/.env
         required: false

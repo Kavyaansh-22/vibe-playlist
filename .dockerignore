@@ -1,0 +1,10 @@
+# Never sent to the Docker build: secrets, local output, notes.
+**/.env
+**/.env.*
+**/.DS_Store
+.git
+.claude
+HANDOVER.md
+**/node_modules
+backend/target
+backend/src/main/resources/static
