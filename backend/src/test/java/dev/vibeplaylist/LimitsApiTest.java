@@ -1,7 +1,10 @@
 package dev.vibeplaylist;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anySet;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -31,6 +34,7 @@ import dev.vibeplaylist.llm.GeneratedPlaylist;
 import dev.vibeplaylist.llm.LlmException;
 import dev.vibeplaylist.llm.PlaylistGenerator;
 import dev.vibeplaylist.playlist.Track;
+import dev.vibeplaylist.song.SongChecker;
 import jakarta.servlet.http.Cookie;
 
 /** Rate limits and quotas through real HTTP, with the default limits (3/min per IP, 5/day per guest). */
@@ -47,14 +51,19 @@ class LimitsApiTest {
     @MockitoBean
     private PlaylistGenerator generator;
 
+    /** Would call Apple; here every song checks out. */
+    @MockitoBean
+    private SongChecker songs;
+
     /** Rate-limiter state lives for the whole test class, so every test gets its own IP. */
     private String ip;
 
     @BeforeEach
     void setUp() {
         ip = "10.0.%d.%d".formatted(NEXT_IP.get() / 250, NEXT_IP.getAndIncrement() % 250);
+        when(songs.dropMissing(anyList())).thenAnswer(call -> call.getArgument(0));
         List<Track> tracks = IntStream.rangeClosed(1, 10).mapToObj(i -> new Track("Song " + i, "Artist " + i)).toList();
-        when(generator.generate(anyString())).thenReturn(new GeneratedPlaylist("Name", "Desc", tracks));
+        when(generator.generate(anyString(), anySet())).thenReturn(new GeneratedPlaylist("Name", "Desc", tracks));
     }
 
     private static Cookie guest() {
@@ -116,7 +125,7 @@ class LimitsApiTest {
                 .andExpect(jsonPath("$.title").value("Daily limit reached"))
                 .andExpect(jsonPath("$.resetsAt").isNotEmpty());
 
-        verify(generator, times(5)).generate(anyString());
+        verify(generator, times(5)).generate(anyString(), anySet());
     }
 
     @Test
@@ -132,12 +141,12 @@ class LimitsApiTest {
                 .andReturn().getResponse().getHeader("Retry-After");
 
         assertThat(Integer.parseInt(retryAfter)).isBetween(1, 60);
-        verify(generator, times(3)).generate(anyString());
+        verify(generator, times(3)).generate(anyString(), anySet());
     }
 
     @Test
     void fallbackPlaylistDoesNotCostQuota() throws Exception {
-        when(generator.generate(anyString())).thenThrow(new LlmException("Gemini returned HTTP 503", true));
+        when(generator.generate(anyString(), anySet())).thenThrow(new LlmException("Gemini returned HTTP 503", true));
         Cookie guest = guest();
 
         mvc.perform(generate(guest, ip))
@@ -174,7 +183,7 @@ class LimitsApiTest {
                 .andReturn().getResponse().getHeader("Location");
 
         assertThat(secondLink).isNotEqualTo(firstLink);
-        verify(generator, times(1)).generate(anyString());
+        verify(generator, times(1)).generate(anyString(), anySet());
         mvc.perform(quota(second)).andExpect(jsonPath("$.used").value(0));
     }
 
@@ -194,7 +203,7 @@ class LimitsApiTest {
     void fallbackPlaylistIsNotCached() throws Exception {
         String mood = freshMood();
         List<Track> tracks = List.of(new Track("Real", "Artist"));
-        when(generator.generate(mood))
+        when(generator.generate(eq(mood), anySet()))
                 .thenThrow(new LlmException("Gemini returned HTTP 503", true))
                 .thenReturn(new GeneratedPlaylist("Recovered", "Desc", tracks));
 

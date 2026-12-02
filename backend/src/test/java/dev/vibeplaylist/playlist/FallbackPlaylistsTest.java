@@ -2,9 +2,12 @@ package dev.vibeplaylist.playlist;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Set;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import dev.vibeplaylist.llm.GeneratedPlaylist;
 
@@ -23,15 +26,34 @@ class FallbackPlaylistsTest {
             "'just a regular tuesday',          Good Vibes Only",
     })
     void picksAMixThatFitsTheMood(String mood, String expectedName) {
-        assertThat(fallbacks.pick(mood).name()).isEqualTo(expectedName);
+        assertThat(fallbacks.pick(mood, Set.of()).name()).isEqualTo(expectedName);
     }
 
     @Test
     void everyMixHasAValidTrackCount() {
         for (String mood : new String[] {"rain", "party", "study", "anything"}) {
-            GeneratedPlaylist p = fallbacks.pick(mood);
+            GeneratedPlaylist p = fallbacks.pick(mood, Set.of());
             assertThat(p.tracks()).as(p.name()).hasSizeBetween(8, 15).doesNotHaveDuplicates();
             assertThat(p.description()).isNotBlank();
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"rain", "party", "study", "anything"})
+    void oneLanguageNeverSharesSongsWithTheOther(String mood) {
+        GeneratedPlaylist hindi = fallbacks.pick(mood, Set.of(SongLanguage.HINDI));
+        GeneratedPlaylist english = fallbacks.pick(mood, Set.of(SongLanguage.ENGLISH));
+
+        assertThat(hindi.name()).isEqualTo(english.name()); // same mix, different songs
+        assertThat(hindi.tracks()).hasSizeBetween(8, 15).doesNotHaveDuplicates().doesNotContainAnyElementsOf(english.tracks());
+        assertThat(english.tracks()).hasSizeBetween(8, 15).doesNotHaveDuplicates();
+    }
+
+    @Test
+    void askingForBothGivesSongsInEachLanguage() {
+        GeneratedPlaylist both = fallbacks.pick("rain", Set.of(SongLanguage.HINDI, SongLanguage.ENGLISH));
+
+        assertThat(both.tracks()).hasSizeBetween(8, 15)
+                .contains(new Track("Tum Se Hi", "Mohit Chauhan"), new Track("Riptide", "Vance Joy"));
     }
 }

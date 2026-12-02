@@ -7,9 +7,11 @@ import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 
+import dev.vibeplaylist.playlist.SongLanguage;
 import dev.vibeplaylist.playlist.Track;
 
 class RetryingPlaylistGeneratorTest {
@@ -21,6 +23,7 @@ class RetryingPlaylistGeneratorTest {
     private static final class ScriptedGenerator implements PlaylistGenerator {
         private final Deque<Object> outcomes = new ArrayDeque<>();
         int calls;
+        Set<SongLanguage> languages;
 
         ScriptedGenerator then(Object outcome) {
             outcomes.add(outcome);
@@ -28,8 +31,9 @@ class RetryingPlaylistGeneratorTest {
         }
 
         @Override
-        public GeneratedPlaylist generate(String mood) {
+        public GeneratedPlaylist generate(String mood, Set<SongLanguage> languages) {
             calls++;
+            this.languages = languages;
             Object next = outcomes.poll();
             if (next instanceof RuntimeException e) throw e;
             return (GeneratedPlaylist) next;
@@ -48,7 +52,7 @@ class RetryingPlaylistGeneratorTest {
     void transientFailureIsRetriedUntilItSucceeds() {
         ScriptedGenerator delegate = new ScriptedGenerator().then(transientError()).then(transientError()).then(PLAYLIST);
 
-        assertThat(retrying(delegate).generate("mood")).isSameAs(PLAYLIST);
+        assertThat(retrying(delegate).generate("mood", Set.of())).isSameAs(PLAYLIST);
         assertThat(delegate.calls).isEqualTo(3);
     }
 
@@ -57,7 +61,7 @@ class RetryingPlaylistGeneratorTest {
         LlmException last = new LlmException("still overloaded", true);
         ScriptedGenerator delegate = new ScriptedGenerator().then(transientError()).then(transientError()).then(last).then(PLAYLIST);
 
-        assertThatThrownBy(() -> retrying(delegate).generate("mood")).isSameAs(last);
+        assertThatThrownBy(() -> retrying(delegate).generate("mood", Set.of())).isSameAs(last);
         assertThat(delegate.calls).isEqualTo(3);
     }
 
@@ -66,7 +70,7 @@ class RetryingPlaylistGeneratorTest {
         LlmException permanent = new LlmException("API key rejected", false);
         ScriptedGenerator delegate = new ScriptedGenerator().then(permanent).then(PLAYLIST);
 
-        assertThatThrownBy(() -> retrying(delegate).generate("mood")).isSameAs(permanent);
+        assertThatThrownBy(() -> retrying(delegate).generate("mood", Set.of())).isSameAs(permanent);
         assertThat(delegate.calls).isEqualTo(1);
     }
 
@@ -74,7 +78,16 @@ class RetryingPlaylistGeneratorTest {
     void successOnFirstTryCallsOnce() {
         ScriptedGenerator delegate = new ScriptedGenerator().then(PLAYLIST);
 
-        assertThat(retrying(delegate).generate("mood")).isSameAs(PLAYLIST);
+        assertThat(retrying(delegate).generate("mood", Set.of())).isSameAs(PLAYLIST);
         assertThat(delegate.calls).isEqualTo(1);
+    }
+
+    @Test
+    void languagesReachTheWrappedGenerator() {
+        ScriptedGenerator delegate = new ScriptedGenerator().then(PLAYLIST);
+
+        retrying(delegate).generate("mood", Set.of(SongLanguage.HINDI));
+
+        assertThat(delegate.languages).containsExactly(SongLanguage.HINDI);
     }
 }

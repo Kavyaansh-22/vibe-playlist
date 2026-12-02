@@ -1,10 +1,13 @@
 package dev.vibeplaylist.llm;
 
 import java.time.Duration;
+import java.util.Set;
 
 import org.springframework.core.retry.RetryException;
 import org.springframework.core.retry.RetryPolicy;
 import org.springframework.core.retry.RetryTemplate;
+
+import dev.vibeplaylist.playlist.SongLanguage;
 
 /**
  * Wraps another generator and retries failures marked retryable, waiting longer
@@ -28,9 +31,9 @@ public class RetryingPlaylistGenerator implements PlaylistGenerator {
     }
 
     @Override
-    public GeneratedPlaylist generate(String mood) {
+    public GeneratedPlaylist generate(String mood, Set<SongLanguage> languages) {
         try {
-            return retryTemplate.execute(() -> delegate.generate(mood));
+            return retryTemplate.execute(() -> delegate.generate(mood, languages));
         } catch (RetryException e) {
             // Out of retries (or not retryable): surface the real last error, not Spring's wrapper.
             if (e.getLastException() instanceof LlmException llm) {

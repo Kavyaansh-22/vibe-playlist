@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Optional;
+import java.util.Set;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -13,6 +14,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 
 import dev.vibeplaylist.llm.GeneratedPlaylist;
+import dev.vibeplaylist.playlist.SongLanguage;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -39,8 +41,8 @@ public class PlaylistCache {
         this.ttl = ttl;
     }
 
-    public Optional<GeneratedPlaylist> find(String mood) {
-        MoodKey key = MoodKey.of(mood);
+    public Optional<GeneratedPlaylist> find(String mood, Set<SongLanguage> languages) {
+        MoodKey key = MoodKey.of(mood, languages);
         Optional<GeneratedPlaylist> found = jdbc.sql("""
                         SELECT playlist::text FROM playlist_cache
                         WHERE mood_hash = :hash AND created_at > :oldestValid
@@ -55,8 +57,8 @@ public class PlaylistCache {
         return found;
     }
 
-    public void put(String mood, GeneratedPlaylist playlist) {
-        MoodKey key = MoodKey.of(mood);
+    public void put(String mood, Set<SongLanguage> languages, GeneratedPlaylist playlist) {
+        MoodKey key = MoodKey.of(mood, languages);
         jdbc.sql("""
                         INSERT INTO playlist_cache (mood_hash, mood, playlist, created_at)
                         VALUES (:hash, :mood, CAST(:playlist AS jsonb), :now)

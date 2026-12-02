@@ -11,6 +11,8 @@ import org.springframework.web.client.RestClientException;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
+import dev.vibeplaylist.playlist.SongLanguage;
+
 /**
  * Calls Gemini's generateContent REST endpoint with JSON mode on, then hands the
  * text to {@link PlaylistParser}. Every failure is marked retryable or not;
@@ -25,8 +27,8 @@ public class GeminiPlaylistGenerator implements PlaylistGenerator {
             The mood may be in English, Hindi, Hinglish or another Indian language.
 
             Return 12 songs that really exist, with the correct artist for each.
-            Mix Indian music (Bollywood, Indian indie, Punjabi, regional) and Western music \
-            in whatever balance fits the mood.
+            Write titles and artists in Latin letters (romanized Hindi, not Devanagari).
+            %s
             Give the playlist a short, creative name (under 40 characters) and a one-sentence description.
             Keep the tone warm and positive. Never mock or judge the person.
             """;
@@ -73,13 +75,13 @@ public class GeminiPlaylistGenerator implements PlaylistGenerator {
     }
 
     @Override
-    public GeneratedPlaylist generate(String mood) {
+    public GeneratedPlaylist generate(String mood, Set<SongLanguage> languages) {
         if (properties.apiKey() == null || properties.apiKey().isBlank()) {
             throw new LlmException("GEMINI_API_KEY is not set", false);
         }
 
         Map<String, Object> body = Map.of(
-                "systemInstruction", Map.of("parts", List.of(Map.of("text", SYSTEM_PROMPT))),
+                "systemInstruction", Map.of("parts", List.of(Map.of("text", systemPrompt(languages)))),
                 "contents", List.of(Map.of(
                         "role", "user",
                         "parts", List.of(Map.of("text", "<mood>" + fence(mood) + "</mood>")))),
@@ -130,6 +132,17 @@ public class GeminiPlaylistGenerator implements PlaylistGenerator {
                 .map(Part::text)
                 .collect(Collectors.joining());
         return parser.parse(text);
+    }
+
+    static String systemPrompt(Set<SongLanguage> languages) {
+        String rule = switch (languages.size()) {
+            case 0 -> "Songs can be in any language: mix Indian music (Bollywood, Indian indie, Punjabi, regional) "
+                    + "and Western music in whatever balance fits the mood.";
+            case 1 -> "Pick only songs sung in " + (languages.contains(SongLanguage.HINDI) ? "Hindi" : "English")
+                    + ", even if the mood is written in another language.";
+            default -> "Pick a roughly even mix of songs sung in Hindi and songs sung in English, and no other language.";
+        };
+        return SYSTEM_PROMPT.formatted(rule);
     }
 
     /** Swap angle brackets for look-alikes so a mood can't close the &lt;mood&gt; tag and smuggle in instructions. */

@@ -28,7 +28,7 @@ public class PlaylistController {
     @PostMapping
     public ResponseEntity<PlaylistResponse> create(@Valid @RequestBody CreatePlaylistRequest request,
                                                    @RequestAttribute(GuestIdFilter.ATTRIBUTE) String guestId) {
-        PlaylistResponse playlist = service.create(request.mood(), guestId);
+        PlaylistResponse playlist = service.create(request.mood(), request.languages(), guestId);
         return ResponseEntity.created(URI.create("/api/playlists/" + playlist.slug())).body(playlist);
     }
 

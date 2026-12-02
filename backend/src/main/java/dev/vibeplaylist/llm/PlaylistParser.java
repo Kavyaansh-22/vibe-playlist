@@ -20,7 +20,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class PlaylistParser {
 
-    static final int MIN_TRACKS = 8;
+    public static final int MIN_TRACKS = 8;
     static final int MAX_TRACKS = 15;
     private static final int MAX_NAME = 60;
     private static final int MAX_DESCRIPTION = 200;
