@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { animate, motion, useReducedMotion, useScroll, useSpring, useTransform, useVelocity } from 'motion/react'
 import { api, spotifySearch } from '../api.js'
-import { artistsOf, initials } from '../artists.js'
+import { artistsOf } from '../artists.js'
+import { ArtistArt } from '../ArtistArt.jsx'
 import { bandLayout } from '../bandLayout.js'
 import { Loading, Notice, useLoad, useTitle } from '../ui.jsx'
 
@@ -48,13 +49,18 @@ function Band({ slug, playlist }) {
     gesture.glideTo(side + box.x + (box.size + extra) / 2 - size.width / 2)
   }, [selected, boxes, size.width])
 
-  const onKeyDown = (event) => {
+  /** Arrow keys, Home and End move the selection; the band and the bar follow. */
+  const keyStep = (event) => {
     const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key]
     const next = event.key === 'Home' ? 0 : event.key === 'End' ? artists.length - 1 : selected + step
-    if (!(next >= 0 && next < artists.length)) return
+    if (!(next >= 0 && next < artists.length)) return null
     event.preventDefault()
     setSelected(next)
-    bubbles.current[next]?.focus({ preventScroll: true })
+    return next
+  }
+  const onKeyDown = (event) => {
+    const next = keyStep(event)
+    if (next !== null) bubbles.current[next]?.focus({ preventScroll: true })
   }
   const transition = reduced ? { duration: 0 } : SPRING
   const artist = artists[selected]
@@ -84,8 +90,8 @@ function Band({ slug, playlist }) {
                 initial={false} animate={{ x: boxes[i].x, y: boxes[i].y, width: boxes[i].size, height: boxes[i].size, borderRadius: boxes[i].radius }}
                 whileHover={reduced || i === selected ? undefined : { y: boxes[i].y - 6 }}
                 transition={transition} onClick={() => select(i)}>
-                <motion.span className={'face tone' + (i % 6)} style={{ scale: reduced ? 1 : shrink, borderRadius: 'inherit' }}>
-                  <span style={{ fontSize: boxes[i].size * 0.3 }}>{initials(a.name)}</span>
+                <motion.span className="face" style={{ scale: reduced ? 1 : shrink, borderRadius: 'inherit' }}>
+                  <ArtistArt name={a.name} poster={i === selected} reduced={reduced} />
                 </motion.span>
               </motion.button>
             ))}
@@ -94,9 +100,58 @@ function Band({ slug, playlist }) {
         </div>
       </div>
       {mobile && details}
-      <div className="progress" aria-hidden="true"><motion.i style={{ scaleX: scrollXProgress }} /></div>
+      <Scrubber progress={scrollXProgress} scroller={scroller} gesture={gesture} onKeyDown={keyStep}
+        value={selected} count={artists.length} label={artist.name} />
       <p className="caption">The people behind <Link to={'/p/' + slug}>{playlist.name}</Link></p>
     </section>
+  )
+}
+
+/**
+ * The yellow bar is a slider for the band. Pressing anywhere glides there; grabbing the knob keeps the
+ * finger where it grabbed, and dragging tracks 1:1 from the first pixel. Keys move between artists.
+ */
+function Scrubber({ progress, scroller, gesture, onKeyDown, value, count, label }) {
+  const bar = useRef(null)
+  const hold = useRef(null)
+  const left = useTransform(progress, (p) => `${(p || 0) * 100}%`)
+  const span = () => scroller.current.scrollWidth - scroller.current.clientWidth
+  const at = (clientX) => {
+    const r = bar.current.getBoundingClientRect()
+    return Math.max(0, Math.min(1, (clientX - r.left) / r.width)) * span()
+  }
+
+  const down = (event) => {
+    if (event.button !== 0) return
+    event.preventDefault()
+    bar.current.setPointerCapture(event.pointerId)
+    bar.current.classList.add('held')
+    const r = bar.current.getBoundingClientRect()
+    const knob = r.left + (progress.get() || 0) * r.width
+    const onKnob = Math.abs(event.clientX - knob) <= 16
+    hold.current = { offset: onKnob ? event.clientX - knob : 0, startX: event.clientX, tracking: onKnob }
+    if (!onKnob) gesture.glideTo(at(event.clientX)) // respond on press, not release
+  }
+  const move = (event) => {
+    const h = hold.current
+    if (!h) return
+    if (!h.tracking && Math.abs(event.clientX - h.startX) < 3) return // a click's wobble shouldn't cut the glide
+    h.tracking = true
+    gesture.stop()
+    scroller.current.scrollLeft = at(event.clientX - h.offset)
+  }
+  const up = () => {
+    hold.current = null
+    bar.current?.classList.remove('held')
+  }
+
+  return (
+    <div ref={bar} className="progress" role="slider" tabIndex={0} aria-label="Move through the artists"
+      aria-valuemin={1} aria-valuemax={count} aria-valuenow={value + 1} aria-valuetext={`${label}, ${value + 1} of ${count}`}
+      onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onKeyDown={onKeyDown}>
+      <motion.i style={{ scaleX: progress }} />
+      <motion.b style={{ left }} />
+    </div>
   )
 }
 
@@ -174,5 +229,5 @@ function useGestures(ref, reduced) {
     const velocity = fresh ? -((last.x - first.x) / (last.t - first.t)) * 1000 : 0
     glideTo(ref.current.scrollLeft + (velocity / 1000) * (0.998 / 0.002) * 0.5, velocity) // half of Apple's throw distance
   }
-  return { handlers, glideTo, dragged }
+  return { handlers, glideTo, stop, dragged }
 }

@@ -111,13 +111,17 @@ legend { color: var(--muted); margin-bottom: .5rem; padding: 0; }
 .track, .stage { position: relative; } .stage { position: absolute; top: 0; }
 .bubble { position: absolute; left: 0; top: 0; padding: 0; border: 0; background: none; user-select: none; }
 .bubble:focus-visible { outline-offset: 4px; }
-.face { display: grid; place-items: center; width: 100%; height: 100%; overflow: hidden; font: 800 3rem/1 var(--display); letter-spacing: -.04em; color: rgb(0 0 0 / .72); position: relative; }
-.face::before { content: ''; position: absolute; inset: 0; background: repeating-radial-gradient(circle at 70% 25%, transparent 0 10px, rgb(0 0 0 / .07) 10px 12px); }
-.face > span { position: relative; }
-.tone0 { background: linear-gradient(150deg, #f3a48f, #d9705a); } .tone1 { background: linear-gradient(150deg, #ffd84d, #e8a800); } .tone2 { background: linear-gradient(150deg, #e2e2e2, #8d8d8d); }
-.tone3 { background: linear-gradient(150deg, #ff5a4d, #c01c18); } .tone4 { background: linear-gradient(150deg, #f4a6cf, #cf5f9c); } .tone5 { background: linear-gradient(150deg, #5fc4c9, #23868f); }
+.face { display: block; width: 100%; height: 100%; overflow: hidden; position: relative; }
+.art { display: block; width: 100%; height: 100%; }
+.art-type { font-family: var(--display); font-weight: 800; letter-spacing: -.04em; }
 .details { color: var(--ink); } .stage .details { position: absolute; top: 0; height: 100%; } .details h2 { font-size: 1.6rem; overflow-wrap: anywhere; } .details ul { margin-top: .7rem; display: grid; gap: .15rem; } .details li a { display: inline-block; padding: .25rem 0; text-underline-offset: 3px; }
-.progress { width: min(340px, 60vw); height: 3px; margin: 2.2rem auto 1.4rem; background: #444; } .progress i { display: block; height: 100%; background: #ffc83d; transform-origin: left; }
+.progress { position: relative; width: min(340px, 60vw); height: 28px; margin: 1.3rem auto .9rem; cursor: pointer; touch-action: none; border-radius: 4px; }
+.progress::before, .progress i { content: ''; position: absolute; inset: 12px 0 auto; height: 3px; border-radius: 2px; background: #444; transition: height .15s ease-out, top .15s ease-out; }
+.progress i { background: #ffc83d; transform-origin: left; }
+.progress b { position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: #ffc83d; box-shadow: 0 0 0 5px rgb(255 200 61 / .16); transition: transform .15s ease-out; }
+.progress:hover::before, .progress:hover i, .progress.held::before, .progress.held i { top: 11.5px; height: 5px; }
+.progress:hover b { transform: scale(1.2); } .progress.held b { transform: scale(1.35); } .progress.held { cursor: grabbing; }
+.progress:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .caption { text-align: center; font-size: .88rem; color: var(--muted); padding-inline: 1.5rem; }
 
 @media (max-width: 900px) { .split { grid-template-columns: 1fr; gap: 2rem; } .rail { display: none; } }
