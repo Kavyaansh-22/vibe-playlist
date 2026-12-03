@@ -62,7 +62,7 @@ export function Landing() {
       </section>
       <form className="dock" onSubmit={join}>
         <label htmlFor="code">Got a room code?</label>
-        <input id="code" value={code} onChange={(e) => setCode(e.target.value)} maxLength={6} placeholder="ABC234"
+        <input id="code" name="code" value={code} onChange={(e) => setCode(e.target.value)} maxLength={6} placeholder="ABC234…"
           autoCapitalize="characters" autoComplete="off" spellCheck={false} />
         <button className="button small">Join</button>
       </form>
