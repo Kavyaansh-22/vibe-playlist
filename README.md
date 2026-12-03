@@ -16,7 +16,10 @@ playlist. No login needed.
 
 - **Playlists from a mood:** 8 to 15 songs with a name and a description, at a link anyone can open.
 - **Group Vibe:** a room with a 6-letter code, up to 8 friends, one mood each. The host locks it and gets one blend.
-- **Vibe Cards:** an Instagram-sized picture per playlist, plus link previews for chat apps.
+- **Vibe Cards:** an Instagram story picture per playlist, drawn like a record sleeve (the mood on an
+  orange disc, a vinyl over it, the name and the first songs), plus link previews for chat apps.
+- **A record to play with:** the vinyl on the home page turns slowly; grab it to stop or scratch it,
+  fling it with a mouse or a finger, and it eases back to speed.
 - **Spotify export:** copies a playlist into your own Spotify. Spotify limits new apps to 5 listed people,
   so it sits behind a switch; everyone else gets Spotify search links and "Copy as text".
 
@@ -66,6 +69,9 @@ One Spring Boot app serves both the API and the built React files, so there is n
 | Mood fenced off in the prompt | The mood is data, never instructions, and the output is validated whatever it says. |
 | Spotify tokens only in the server session | They never reach the browser or the database. The cost: a restart logs people out. |
 | One error format (RFC 9457) | Every error is `problem+json`; every 429 carries `Retry-After`. |
+| No `Last-Modified` on static files | Files packed into the jar all carry the same 1980 date, so browsers were told an old `index.html` was unchanged and asked for asset files the new deploy had deleted: a blank page after every deploy. |
+| Story card text kept between y 250 and 1680 | Instagram's profile row and reply bar cover the top and bottom of a story. The card shows as many songs as fit and counts the rest ("+9 more songs"). |
+| Vinyl spin in `requestAnimationFrame`, not CSS | A CSS animation can't be grabbed mid-turn. The record keeps its own angle and speed: pointer capture for the drag, release speed from the last 100 ms, a motor that eases it back to speed, and no spin under reduced motion. |
 
 ## API
 
@@ -126,6 +132,7 @@ the database and holds across copies.
 
 ## Known limits
 
+- The 5 daily playlists reset at midnight India time; the site says so on the Make page.
 - Clearing cookies gives a new daily quota; the per-IP limit only slows that down.
 - Exporting twice makes two Spotify playlists.
 - Apple's song search allows about 20 lookups a minute, so under load some songs go unchecked.
