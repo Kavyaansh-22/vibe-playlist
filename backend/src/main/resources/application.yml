@@ -23,6 +23,13 @@ spring:
   flyway:
     locations: classpath:db/migration
 
+  web:
+    resources:
+      cache:
+        # Files packed into the jar all carry the same 1980 date, so a returning browser was told
+        # its old index.html was "not modified" and asked for deleted asset files: a blank page.
+        use-last-modified: false
+
   mvc:
     # Errors come back as RFC 9457 "problem details" JSON instead of an HTML page.
     problemdetails:
