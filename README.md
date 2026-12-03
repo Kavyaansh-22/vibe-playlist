@@ -96,19 +96,31 @@ throwaway database): `cd backend && ./mvnw test`.
 
 ## Deploy
 
-The [Dockerfile](Dockerfile) builds one image with the whole app. Set these on the host:
+Live setup: the [Dockerfile](Dockerfile) runs on Vercel (container runtime, free Hobby plan) and the data
+lives on Neon (free Postgres). Both sit in US East, next to each other.
+
+The image starts in about 3 seconds on one processor: it uses Java's quick-start compiler and a class
+archive recorded during the build, so Vercel waking it after idle time is barely noticeable.
+
+Environment variables on Vercel:
 
 | Variable | Value |
 | --- | --- |
-| `DB_URL`, `DB_USER`, `DB_PASSWORD` | The database, e.g. `jdbc:postgresql://host/name?sslmode=require` |
-| `PUBLIC_URL` | `https://your-address` |
+| `PORT` | `8080` (Vercel's default is 80, which a non-root user can't open) |
+| `DB_URL` | `jdbc:postgresql://<neon-host>/<db>?sslmode=require&channelBinding=require`, the direct host, not `-pooler`: Flyway needs a real session |
+| `DB_USER`, `DB_PASSWORD` | From Neon |
+| `PUBLIC_URL` | `https://<project>.vercel.app` |
 | `SECURE_COOKIES` | `true` (the app refuses to start on https without it) |
+| `SERVER_FORWARD_HEADERS_STRATEGY` | `framework`: Vercel replaces `X-Forwarded-For` with the visitor's IP, and the app can't be reached any other way |
+| `SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE` | `3`, so several copies of the app stay within Neon's connection limit |
 | `GEMINI_API_KEY` | Your key |
-| `SPOTIFY_ENABLED`, `SPOTIFY_CLIENT_ID`, `SPOTIFY_CLIENT_SECRET` | Optional |
-| `SPOTIFY_REDIRECT_URI` | `https://your-address/auth/spotify/callback`, exactly as in the Spotify dashboard |
-| `SERVER_FORWARD_HEADERS_STRATEGY` | `native`, only behind a proxy you trust; check that the rate limiter sees visitors' real IPs |
 
-Run one instance: logins, rate limits and cached cards live in its memory.
+Spotify export stays off in the live app. Logins live in one copy's memory, and Vercel runs several copies
+and stops idle ones, so a login would not last. The demo video shows export running locally. Turning it
+on would mean moving logins into the database.
+
+Rate limits are counted per copy, so with several copies running they are looser. The daily quota is in
+the database and holds across copies.
 
 ## Known limits
 
