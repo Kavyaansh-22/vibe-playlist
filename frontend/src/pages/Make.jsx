@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, useOutletContext } from 'react-router'
 import { api, savedLanguages } from '../api.js'
-import { Languages, Problem, useTitle } from '../ui.jsx'
+import { Languages, Problem, resetsAt, useTitle } from '../ui.jsx'
 
 const IDEAS = ['Pune monsoon, chai, nostalgic Bollywood', 'Exam ke pehle wali raat', 'Goa road trip, windows down', '2am coding, no lyrics']
 
@@ -42,7 +42,7 @@ export function Make() {
         <Languages value={languages} onChange={setLanguages} />
         <Problem error={error} />
         <button className="button big" disabled={busy}>{busy ? 'Mixing your playlist…' : 'Make my playlist'}</button>
-        {quota && <p className="muted">{quota.remaining} of {quota.limit} left today</p>}
+        {quota && <p className="muted">{quota.remaining} of {quota.limit} left today, {resetsAt(quota)}</p>}
       </form>
     </section>
   )

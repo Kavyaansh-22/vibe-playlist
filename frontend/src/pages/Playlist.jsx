@@ -26,6 +26,10 @@ export function Playlist() {
             <CopyButton getText={text}>Copy as text</CopyButton>
           </div>
           <Export slug={slug} me={me} refresh={refresh} />
+          <div className="stack share">
+            <h2>Share it on Instagram</h2>
+            <p className="muted">Save the story card, post it to your Instagram story, and add a link sticker with your playlist link so friends can open it.</p>
+          </div>
           <a className="cardlink" href={`/api/playlists/${slug}/card.png`} download={`vibe-${slug}.png`}>
             <StoryCard slug={slug} alt={`Story card for ${playlist.name}`} />
             <span className="pill">Save story card</span>

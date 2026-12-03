@@ -102,4 +102,39 @@ class CardRendererTest {
         assertThat(same(renderer.draw(playlist("दिन", "N", "S"), CardFormat.STORY),
                 renderer.draw(playlist("दान", "N", "S"), CardFormat.STORY))).isFalse();
     }
+
+    /** Pixels close to the site's orange, #ff7a38. */
+    private static int orangePixels(BufferedImage image, int x0, int y0, int x1, int y1) {
+        int count = 0;
+        for (int y = y0; y < y1; y++) {
+            for (int x = x0; x < x1; x++) {
+                int rgb = image.getRGB(x, y);
+                if (Math.abs((rgb >> 16 & 255) - 0xff) < 12 && Math.abs((rgb >> 8 & 255) - 0x7a) < 12 && Math.abs((rgb & 255) - 0x38) < 12) count++;
+            }
+        }
+        return count;
+    }
+
+    @Test
+    void storyKeepsTextClearOfInstagramsTopAndBottomBars() { // the profile row and the reply bar cover these
+        BufferedImage card = renderer.draw(playlist("M".repeat(200), "W".repeat(60), "W".repeat(150)), CardFormat.STORY);
+
+        assertThat(hasTextIn(card, 0, 0, 1080, 250)).as("under the profile row").isFalse();
+        assertThat(hasTextIn(card, 0, 1680, 1080, 1920)).as("under the reply bar").isFalse();
+    }
+
+    @Test
+    void storyShowsTheOrangeRecordFromTheSite() {
+        BufferedImage card = renderer.draw(normal(), CardFormat.STORY);
+
+        // a solid orange disc, not just a glow: at least a quarter of a 560px circle's area
+        assertThat(orangePixels(card, 60, 250, 760, 1000)).isGreaterThan(60_000);
+    }
+
+    @Test
+    void songsThatDontFitAreCounted() {
+        assertThat(CardRenderer.more(12, 5)).isEqualTo("+7 more songs");
+        assertThat(CardRenderer.more(6, 5)).isEqualTo("+1 more song");
+        assertThat(CardRenderer.more(5, 5)).isEmpty();
+    }
 }

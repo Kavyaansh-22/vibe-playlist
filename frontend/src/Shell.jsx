@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router'
 import { api } from './api.js'
-import { useLoad } from './ui.jsx'
+import { resetsAt, useLoad } from './ui.jsx'
 
 const PAGES = [['/', 'Home'], ['/make', 'Make'], ['/rooms', 'Rooms'], ['/me', 'Mine']]
 
@@ -22,7 +22,7 @@ export function Shell() {
           {PAGES.map(([to, label]) => <NavLink key={to} to={to} end={to === '/'}>{label}</NavLink>)}
         </nav>
         <div className="row end">
-          {quota.data && <Link className="button outline" to="/me">{quota.data.remaining} of {quota.data.limit} left</Link>}
+          {quota.data && <Link className="button outline" to="/me" title={'Daily limit, ' + resetsAt(quota.data)}>{quota.data.remaining} of {quota.data.limit} left</Link>}
           {me.data?.spotifyExport && !me.data.loggedIn
             ? <a className="button" href="/auth/spotify/login">Connect Spotify</a>
             : <Link className="button" to="/make">New playlist</Link>}

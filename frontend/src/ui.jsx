@@ -91,3 +91,10 @@ export function CopyButton({ getText, children, className = 'pill' }) {
   }
   return <button type="button" className={className} onClick={copy}><span aria-live="polite">{label ?? children}</span></button>
 }
+
+/** "resets at midnight", or the visitor's local time when they aren't on India time. */
+export function resetsAt(quota) {
+  const at = new Date(quota.resetsAt)
+  if (at.getHours() === 0 && at.getMinutes() === 0) return 'resets at midnight'
+  return 'resets at ' + new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' }).format(at)
+}

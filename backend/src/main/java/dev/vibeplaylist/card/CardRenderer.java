@@ -5,6 +5,7 @@ import java.awt.Font;
 import java.awt.FontFormatException;
 import java.awt.Graphics2D;
 import java.awt.RadialGradientPaint;
+import java.awt.geom.Ellipse2D;
 import java.awt.RenderingHints;
 import java.awt.font.FontRenderContext;
 import java.awt.font.LineBreakMeasurer;
@@ -30,8 +31,9 @@ import dev.vibeplaylist.playlist.Track;
 public class CardRenderer {
 
     // The look: near-black with an orange circle, like the site. Restyle here.
-    private static final Color BACKGROUND = new Color(0x111111);
-    private static final Color ORANGE = new Color(0xff9838);
+    private static final Color BACKGROUND = new Color(0x0e0e10);
+    private static final Color ORANGE = new Color(0xff7a38);
+    private static final Color ON_ORANGE = new Color(0x1a0e02);
     private static final Color EMBER = new Color(0xc94b12);
     private static final Color INK = Color.WHITE;
     private static final Color MUTED = new Color(0xb0b0b0);
@@ -66,22 +68,61 @@ public class CardRenderer {
         return image;
     }
 
+    /**
+     * The site's hero as a record sleeve: the mood on an orange disc, a vinyl over it, the name in
+     * big type across both, then the first songs. Text stays between y 250 and 1680, clear of
+     * Instagram's profile row and reply bar.
+     */
     private void story(Graphics2D g, PlaylistResponse p) {
-        int x = 96, width = 1080 - 2 * x;
-        text(g, "vibe playlist", MONO, 32, ORANGE, x, 130, width, 1);
-        float y = title(g, p.name(), 124, 76, x, 230, width, 3);
-        text(g, p.mood(), SANS, 44, MUTED, x, y + 28, width, 3);
+        int x = 80, width = 1080 - 2 * x;
+        text(g, "VIBE PLAYLIST", MONO, 30, ORANGE, x, 262, width, 1);
 
-        List<Track> songs = p.tracks().stream().limit(6).toList();
-        float row = 1720 - songs.size() * 132;
-        for (Track song : songs) {
-            g.setColor(HAIRLINE);
-            g.fillRect(x, (int) row, width, 2);
-            text(g, song.title(), SANS, 42, INK, x, row + 20, width, 1);
-            text(g, song.artist(), SANS, 32, MUTED, x, row + 72, width, 1);
-            row += 132;
+        // the record: orange disc on the left, vinyl overlapping it on the right
+        int r = 290, cy = 640;
+        disc(g, 380, cy, r, ORANGE);
+        disc(g, 700, cy, r + 8, BACKGROUND); // the thin gap between them, as on the site
+        vinyl(g, 700, cy, r);
+        text(g, p.mood(), SANS, 36, ON_ORANGE, 140, cy - 170, 250, 5);
+
+        float y = title(g, p.name(), 120, 72, x, 870, width, 3);
+
+        int shown = Math.min(p.tracks().size(), Math.max(1, (int) ((1520 - y - 48) / 104)));
+        float row = y + 48;
+        for (int i = 0; i < shown; i++) {
+            Track song = p.tracks().get(i);
+            text(g, String.format("%02d", i + 1), MONO, 30, ORANGE, x, row + 6, 70, 1);
+            text(g, song.title(), SANS, 40, INK, x + 80, row, width - 80, 1);
+            text(g, song.artist(), SANS, 30, MUTED, x + 80, row + 50, width - 80, 1);
+            row += 104;
         }
-        text(g, link + "/p/" + p.slug(), MONO, 30, ORANGE, x, 1780, width, 1);
+        text(g, more(p.tracks().size(), shown), SANS, 30, MUTED, x + 80, row, width - 80, 1);
+        text(g, link + "/p/" + p.slug(), MONO, 30, ORANGE, x, 1612, width, 1);
+    }
+
+    private static void disc(Graphics2D g, int cx, int cy, int r, Color color) {
+        g.setColor(color);
+        g.fill(new Ellipse2D.Float(cx - r, cy - r, 2 * r, 2 * r));
+    }
+
+    /** Dark grooves with a grey label and a hole, like the vinyl on the home page. */
+    private static void vinyl(Graphics2D g, int cx, int cy, int r) {
+        disc(g, cx, cy, r, new Color(0x1c1c1e));
+        g.setPaint(new RadialGradientPaint(cx - r * 0.4f, cy - r * 0.5f, r * 1.2f, new float[] {0, 1},
+                new Color[] {new Color(255, 255, 255, 46), new Color(255, 255, 255, 0)}));
+        g.fill(new Ellipse2D.Float(cx - r, cy - r, 2 * r, 2 * r));
+        g.setColor(new Color(0, 0, 0, 90));
+        for (int groove = r - 12; groove > r * 0.36; groove -= 7) {
+            g.draw(new Ellipse2D.Float(cx - groove, cy - groove, 2 * groove, 2 * groove));
+        }
+        disc(g, cx, cy, (int) (r * 0.3), new Color(0x8d8d8d));
+        disc(g, cx, cy, (int) (r * 0.3) - 6, new Color(0x6f6f6f));
+        disc(g, cx, cy, 12, BACKGROUND);
+    }
+
+    /** "+7 more songs" under the list, or nothing when every song is on the card. */
+    static String more(int total, int shown) {
+        int rest = total - shown;
+        return rest <= 0 ? "" : "+" + rest + (rest == 1 ? " more song" : " more songs");
     }
 
     private void preview(Graphics2D g, PlaylistResponse p) {
@@ -97,6 +138,10 @@ public class CardRenderer {
     private static void background(Graphics2D g, CardFormat f) {
         g.setColor(BACKGROUND);
         g.fillRect(0, 0, f.width, f.height);
+        if (f == CardFormat.STORY) {
+            glow(g, f, f.width * 0.35f, f.height * 0.33f, f.width * 0.75f, EMBER, 70);
+            return;
+        }
         glow(g, f, f.width * 0.95f, f.height * 0.02f, Math.max(f.width, f.height) * 0.62f, ORANGE, 120);
         glow(g, f, f.width * 0.05f, f.height * 0.30f, Math.max(f.width, f.height) * 0.50f, EMBER, 105);
         glow(g, f, f.width * 0.85f, f.height * 1.02f, Math.max(f.width, f.height) * 0.42f, EMBER, 90);
