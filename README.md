@@ -4,6 +4,8 @@ Type a mood, get a playlist of real songs. Or open a room, let each friend add a
 into one mix. Built for Indian music taste (Hindi, English, Hinglish), with a story card for every
 playlist. No login needed.
 
+**Try it live:** [vibe-playlist-lemon.vercel.app](https://vibe-playlist-lemon.vercel.app) (the first visit after a quiet spell takes a few seconds to wake up)
+
 ![Landing page](docs/landing.png)
 
 | Artists in a playlist | Story card |
