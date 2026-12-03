@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { saveLanguages, savedLanguages } from '../api.js'
 import { Arrow, useTitle } from '../ui.jsx'
+import { Vinyl } from '../Vinyl.jsx'
 
 const CARDS = [
   ['Describe your mood and get a playlist', 'Make one', '/make', 'a'],
@@ -36,7 +37,7 @@ export function Landing() {
         </ul>
         <div className="circles">
           <div className="disc solid"><Arrow /><p>Your mood, your people, your songs, in one playlist</p></div>
-          <div className="disc vinyl" aria-hidden="true" />
+          <Vinyl />
           <div className="disc wave" aria-hidden="true">
             {[38, 62, 90, 54, 100, 70, 44, 82, 58, 30].map((h, i) => <i key={i} style={{ height: h + '%' }} />)}
           </div>

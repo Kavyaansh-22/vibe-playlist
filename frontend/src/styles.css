@@ -64,8 +64,12 @@ legend { color: var(--muted); margin-bottom: .5rem; padding: 0; }
 .disc.solid { background: var(--accent); color: #fff; }
 .disc.solid .arrow { position: absolute; left: 22%; top: 9%; width: 10%; height: 10%; }
 .disc.solid p { position: absolute; left: 22%; top: 22%; width: 36%; font-size: clamp(.8rem, 1.2vw, 1.05rem); line-height: 1.25; font-weight: 600; color: var(--on-accent); }
-.disc.vinyl { background: radial-gradient(circle, #111 0 3%, #8d8d8d 3.5% 15%, #2c2c2c 15.5% 16%, transparent 16%), conic-gradient(from 20deg, #2a2a2a, #8a8a8a 8%, #333 18%, #222 40%, #777 54%, #2c2c2c 66%, #222 90%, #2a2a2a), #222; }
-.disc.vinyl::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: repeating-radial-gradient(circle, transparent 0 3px, rgb(0 0 0 / .35) 3px 4px); }
+/* The record turns (Vinyl.jsx); its shine stays put, like light on a real one. */
+.disc.vinyl { background: #222; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.disc.vinyl.held { cursor: grabbing; }
+.platter { position: absolute; inset: 0; border-radius: 50%; background: radial-gradient(circle, #111 0 3%, #8d8d8d 3.5% 15%, #2c2c2c 15.5% 16%, transparent 16%), repeating-radial-gradient(circle, transparent 0 3px, rgb(0 0 0 / .35) 3px 4px), conic-gradient(transparent, rgb(255 255 255 / .07) 6%, transparent 14% 44%, rgb(255 255 255 / .05) 51%, transparent 58%), #222; } /* the uneven sheen turns with the record, so the spin shows outside the label too */
+.platter::after { content: ''; position: absolute; left: 54%; top: 49%; width: 8%; height: 2%; border-radius: 99px; background: var(--accent); } /* a mark on the label, so you can see it turn */
+.disc.vinyl::after { content: ''; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; mix-blend-mode: screen; background: conic-gradient(from 20deg, transparent, rgb(255 255 255 / .42) 8%, transparent 18%, transparent 42%, rgb(255 255 255 / .34) 54%, transparent 66%); -webkit-mask-image: radial-gradient(circle, transparent 15.5%, #000 16%); mask-image: radial-gradient(circle, transparent 15.5%, #000 16%); }
 .disc.wave { overflow: hidden; background: linear-gradient(160deg, #4a4442, #231f1e 60%, #141212); display: flex; align-items: center; justify-content: center; gap: 3%; padding: calc(var(--d) * .26) calc(var(--d) * .2); }
 .disc.wave i { flex: 1; border-radius: 99px; background: linear-gradient(#d8d0cc, #6d6460); opacity: .75; }
 .wordmark { position: relative; z-index: 2; font: 700 min(8.2vw, 13vh, 118px)/1 var(--display); letter-spacing: -.045em; white-space: nowrap; pointer-events: none; isolation: isolate; text-shadow: 0 1px 2px rgb(0 0 0 / .55), 0 4px 24px rgb(0 0 0 / .6); }
