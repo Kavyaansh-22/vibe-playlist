@@ -27,7 +27,7 @@ class PagesApiTest {
     private MockMvc mvc;
 
     @ParameterizedTest
-    @ValueSource(strings = {"/make", "/rooms", "/room/ABC234", "/me", "/me?spotify=connected", "/p/abc/artists"})
+    @ValueSource(strings = {"/make", "/rooms", "/room/ABC234", "/me", "/me?spotify=connected", "/p/abc/artists", "/privacy", "/terms"})
     void appPagesServeTheApp(String url) throws Exception {
         mvc.perform(get(url)).andExpect(status().isOk()).andExpect(forwardedUrl("/index.html"));
     }

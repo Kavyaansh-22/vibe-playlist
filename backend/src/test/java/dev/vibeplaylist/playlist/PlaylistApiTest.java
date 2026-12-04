@@ -97,6 +97,21 @@ class PlaylistApiTest {
     }
 
     @Test
+    void playlistRemembersWhetherItWasMadeOnAPhone() throws Exception {
+        when(generator.generate(eq("gym"), anySet())).thenReturn(tenSongs());
+
+        String location = mvc.perform(post("/api/playlists")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("User-Agent", "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1")
+                        .content(moodBody("gym")))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getHeader("Location");
+
+        String slug = location.substring(location.lastIndexOf('/') + 1);
+        assertThat(repository.findBySlug(slug).orElseThrow().getDevice()).isEqualTo(Device.MOBILE);
+    }
+
+    @Test
     void blankMoodIsRejectedBeforeCallingTheLlm() throws Exception {
         mvc.perform(post("/api/playlists").contentType(MediaType.APPLICATION_JSON).content(moodBody("   ")))
                 .andExpect(status().isBadRequest())

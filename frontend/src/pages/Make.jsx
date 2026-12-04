@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate, useOutletContext } from 'react-router'
+import { Link, useNavigate, useOutletContext } from 'react-router'
 import { api, savedLanguages } from '../api.js'
 import { Languages, Problem, resetsAt, useTitle } from '../ui.jsx'
 
@@ -40,6 +40,7 @@ export function Make() {
           {IDEAS.map((idea) => <button key={idea} type="button" className="pill quiet" onClick={() => setMood(idea)}>{idea}</button>)}
         </div>
         <Languages value={languages} onChange={setLanguages} />
+        <p className="muted small">Your mood goes to Google Gemini to make the playlist, so leave out anything private. <Link to="/privacy">Privacy</Link></p>
         <Problem error={error} />
         <button className="button big" disabled={busy}>{busy ? 'Mixing your playlist…' : 'Make my playlist'}</button>
         {quota && <p className="muted">{quota.remaining} of {quota.limit} left today, {resetsAt(quota)}</p>}

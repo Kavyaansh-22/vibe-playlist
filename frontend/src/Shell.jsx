@@ -31,7 +31,7 @@ export function Shell() {
       <main id="main" tabIndex={-1}>
         <Outlet context={{ me: me.data, quota: quota.data, refresh }} />
       </main>
-      <footer className="foot">© 2026 <span translate="no">Kavyaansh Kundu</span></footer>
+      <footer className="foot">© 2026 <span translate="no">Kavyaansh Kundu</span> · <Link to="/privacy">Privacy</Link> · <Link to="/terms">Terms</Link></footer>
     </div>
   )
 }

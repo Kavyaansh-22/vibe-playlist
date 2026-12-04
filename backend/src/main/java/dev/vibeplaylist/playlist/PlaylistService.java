@@ -48,30 +48,31 @@ public class PlaylistService {
      * Deliberately NOT @Transactional: the LLM call takes seconds, and holding a
      * DB connection that long would starve other requests. save() opens its own short transaction.
      */
-    public PlaylistResponse create(String mood, Set<SongLanguage> languages, String guestId) {
+    public PlaylistResponse create(String mood, Set<SongLanguage> languages, String guestId, Device device) {
         String cleanMood = mood.strip();
 
         // A cached mood costs no LLM call, so it costs no quota either.
         Optional<GeneratedPlaylist> cached = cache.find(cleanMood, languages)
                 .flatMap(playlist -> recheck(cleanMood, languages, playlist));
         if (cached.isPresent()) {
-            return save(cleanMood, cached.get(), PlaylistSource.LLM, guestId);
+            return save(cleanMood, cached.get(), PlaylistSource.LLM, guestId, device);
         }
 
         Generated made = generate(cleanMood, languages, guestId);
         if (made.source() == PlaylistSource.LLM) { // never a fallback: the next try should reach Gemini again
             cache.put(cleanMood, languages, made.playlist());
         }
-        return save(cleanMood, made.playlist(), made.source(), guestId);
+        return save(cleanMood, made.playlist(), made.source(), guestId, device);
     }
 
     /**
      * One playlist for several moods (one numbered line each), paid for by the host. Not cached:
      * the same group rarely comes back, and regenerating should give something new.
      */
-    public PlaylistResponse createForGroup(String moods, String label, Set<SongLanguage> languages, String hostGuestId) {
+    public PlaylistResponse createForGroup(String moods, String label, Set<SongLanguage> languages, String hostGuestId,
+                                           Device device) {
         Generated made = generate(moods, languages, hostGuestId);
-        return save(label, made.playlist(), made.source(), hostGuestId);
+        return save(label, made.playlist(), made.source(), hostGuestId, device);
     }
 
     private record Generated(GeneratedPlaylist playlist, PlaylistSource source) {}
@@ -108,14 +109,14 @@ public class PlaylistService {
     }
 
     /** Every request gets its own row and share link, even when the songs came from the cache. */
-    private PlaylistResponse save(String mood, GeneratedPlaylist generated, PlaylistSource source, String guestId) {
+    private PlaylistResponse save(String mood, GeneratedPlaylist generated, PlaylistSource source, String guestId, Device device) {
         String slug;
         do {
             slug = slugs.next();
         } while (repository.existsBySlug(slug)); // a clash is ~impossible; the UNIQUE constraint is the real guard
 
         Playlist saved = repository.save(new Playlist(
-                slug, mood, generated.name(), generated.description(), generated.tracks(), source, guestId));
+                slug, mood, generated.name(), generated.description(), generated.tracks(), source, guestId, device));
         return PlaylistResponse.from(saved);
     }
 

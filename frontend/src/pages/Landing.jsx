@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { saveLanguages, savedLanguages } from '../api.js'
+import { api, saveLanguages, savedLanguages } from '../api.js'
 import { Arrow, useTitle } from '../ui.jsx'
 import { Vinyl } from '../Vinyl.jsx'
 
@@ -23,6 +23,8 @@ export function Landing() {
     if (code.trim()) navigate('/room/' + encodeURIComponent(code.trim().toUpperCase()))
   }
   const pick = (value) => { saveLanguages(value); setLanguages(value) }
+  const [made, setMade] = useState(null)
+  useEffect(() => { api('/api/stats').then((s) => setMade(s.playlists)).catch(() => {}) }, []) // no number beats a wrong one
 
   return (
     <div className="landing">
@@ -67,6 +69,7 @@ export function Landing() {
           autoCapitalize="characters" autoComplete="off" spellCheck={false} />
         <button className="button small">Join</button>
       </form>
+      {made > 0 && <p className="made"><strong>{new Intl.NumberFormat('en-IN').format(made)}</strong> {made === 1 ? 'playlist' : 'playlists'} made so far</p>}
     </div>
   )
 }

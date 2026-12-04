@@ -34,6 +34,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import dev.vibeplaylist.TestcontainersConfiguration;
+import dev.vibeplaylist.playlist.Device;
 import dev.vibeplaylist.playlist.Playlist;
 import dev.vibeplaylist.playlist.PlaylistRepository;
 import dev.vibeplaylist.playlist.PlaylistSource;
@@ -110,7 +111,7 @@ class SpotifyApiTest {
 
     private String saved(String owner, String name) {
         String slug = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
-        return playlists.save(new Playlist(slug, "rain", name, "Chai", List.of(FIRST, SECOND), PlaylistSource.LLM, owner)).getSlug();
+        return playlists.save(new Playlist(slug, "rain", name, "Chai", List.of(FIRST, SECOND), PlaylistSource.LLM, owner, Device.DESKTOP)).getSlug();
     }
 
     @Test

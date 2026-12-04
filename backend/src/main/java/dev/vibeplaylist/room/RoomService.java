@@ -10,6 +10,7 @@ import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 
 import dev.vibeplaylist.playlist.PlaylistResponse;
+import dev.vibeplaylist.playlist.Device;
 import dev.vibeplaylist.playlist.PlaylistService;
 import dev.vibeplaylist.playlist.PlaylistSource;
 import dev.vibeplaylist.playlist.SongLanguage;
@@ -53,7 +54,7 @@ public class RoomService {
      * Lock, generate, finish. Not one transaction: Gemini takes seconds, and the row lock must
      * not be held that long. The GENERATING status does the locking in between.
      */
-    public RoomResponse generate(String code, String guestId) {
+    public RoomResponse generate(String code, String guestId, Device device) {
         Room room = load(code);
         if (!room.isHost(guestId)) {
             throw RoomException.notHost();
@@ -63,7 +64,7 @@ public class RoomService {
         PlaylistResponse playlist;
         try {
             List<Room.Member> members = load(code).members(); // read after locking: these can't change now
-            playlist = playlists.createForGroup(blend(members), label(members), room.languages(), guestId);
+            playlist = playlists.createForGroup(blend(members), label(members), room.languages(), guestId, device);
         } catch (RuntimeException e) { // no quota left, or something broke: let the host try again
             rooms.cancel(room.id(), attempt);
             throw e;

@@ -9,6 +9,7 @@ import { Artists } from './pages/Artists.jsx'
 import { Room } from './pages/Room.jsx'
 import { Rooms } from './pages/Rooms.jsx'
 import { Mine } from './pages/Mine.jsx'
+import { Privacy, Terms } from './pages/Legal.jsx'
 import { Notice } from './ui.jsx'
 import './styles.css'
 
@@ -24,6 +25,8 @@ createRoot(document.getElementById('root')).render(
           <Route path="p/:slug" element={<Playlist />} />
           <Route path="p/:slug/artists" element={<Artists />} />
           <Route path="me" element={<Mine />} />
+          <Route path="privacy" element={<Privacy />} />
+          <Route path="terms" element={<Terms />} />
           <Route path="*" element={<Notice title="Nothing here" text="This page doesn't exist." />} />
         </Route>
       </Routes>

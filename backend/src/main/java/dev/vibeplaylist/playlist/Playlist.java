@@ -40,6 +40,10 @@ public class Playlist {
     @Column(nullable = false, updatable = false)
     private PlaylistSource source;
 
+    @Enumerated(EnumType.STRING)
+    @Column(updatable = false)
+    private Device device;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -56,10 +60,11 @@ public class Playlist {
     protected Playlist() {} // JPA needs a no-arg constructor to build objects from rows
 
     public Playlist(String slug, String mood, String name, String description, List<Track> tracks, PlaylistSource source,
-                    String guestId) {
+                    String guestId, Device device) {
         this.slug = slug;
         this.source = source;
         this.guestId = guestId;
+        this.device = device;
         this.mood = mood;
         this.name = name;
         this.description = description;
@@ -74,4 +79,6 @@ public class Playlist {
     public PlaylistSource getSource() { return source; }
     public Instant getCreatedAt() { return createdAt; }
     public List<Track> getTracks() { return tracks; }
+
+    public Device getDevice() { return device; }
 }

@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -27,8 +28,10 @@ public class PlaylistController {
     /** 201 Created + Location header pointing at the new playlist, the REST convention for "made a thing". */
     @PostMapping
     public ResponseEntity<PlaylistResponse> create(@Valid @RequestBody CreatePlaylistRequest request,
-                                                   @RequestAttribute(GuestIdFilter.ATTRIBUTE) String guestId) {
-        PlaylistResponse playlist = service.create(request.mood(), request.languages(), guestId);
+                                                   @RequestAttribute(GuestIdFilter.ATTRIBUTE) String guestId,
+                                                   @RequestHeader(value = "Sec-CH-UA-Mobile", required = false) String mobileHint,
+                                                   @RequestHeader(value = "User-Agent", required = false) String userAgent) {
+        PlaylistResponse playlist = service.create(request.mood(), request.languages(), guestId, Device.of(mobileHint, userAgent));
         return ResponseEntity.created(URI.create("/api/playlists/" + playlist.slug())).body(playlist);
     }
 

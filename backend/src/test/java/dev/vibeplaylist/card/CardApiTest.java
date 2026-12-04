@@ -27,6 +27,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import dev.vibeplaylist.TestcontainersConfiguration;
+import dev.vibeplaylist.playlist.Device;
 import dev.vibeplaylist.playlist.Playlist;
 import dev.vibeplaylist.playlist.PlaylistRepository;
 import dev.vibeplaylist.playlist.PlaylistSource;
@@ -50,7 +51,7 @@ class CardApiTest {
 
     private String saved(String name, String mood) {
         String slug = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
-        return playlists.save(new Playlist(slug, mood, name, "Rain & chai", List.of(new Track("Tum Se Hi", "Mohit")), PlaylistSource.LLM, null))
+        return playlists.save(new Playlist(slug, mood, name, "Rain & chai", List.of(new Track("Tum Se Hi", "Mohit")), PlaylistSource.LLM, null, Device.DESKTOP))
                 .getSlug();
     }
 

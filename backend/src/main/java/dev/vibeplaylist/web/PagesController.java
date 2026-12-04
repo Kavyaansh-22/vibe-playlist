@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 @Controller
 public class PagesController {
 
-    @GetMapping({"/make", "/rooms", "/room/{code}", "/me", "/p/{slug}/artists"})
+    @GetMapping({"/make", "/rooms", "/room/{code}", "/me", "/p/{slug}/artists", "/privacy", "/terms"})
     String app() {
         return "forward:/index.html";
     }
