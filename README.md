@@ -22,6 +22,9 @@ playlist. No login needed.
   fling it with a mouse or a finger, and it eases back to speed.
 - **Spotify export:** copies a playlist into your own Spotify. Spotify limits new apps to 5 listed people,
   so it sits behind a switch; everyone else gets Spotify search links and "Copy as text".
+- **A live counter:** the home page shows how many playlists the site has made so far.
+- **Privacy and terms pages:** what the site keeps, who else sees it (Gemini, iTunes, Vercel, Neon,
+  Spotify), how long it's kept, its two cookies, and an 18+ age limit.
 
 ## Architecture
 
@@ -71,6 +74,9 @@ One Spring Boot app serves both the API and the built React files, so there is n
 | One error format (RFC 9457) | Every error is `problem+json`; every 429 carries `Retry-After`. |
 | No `Last-Modified` on static files | Files packed into the jar all carry the same 1980 date, so browsers were told an old `index.html` was unchanged and asked for asset files the new deploy had deleted: a blank page after every deploy. |
 | Story card text kept between y 250 and 1680 | Instagram's profile row and reply bar cover the top and bottom of a story. The card shows as many songs as fit and counts the rest ("+9 more songs"). |
+| Playlist count cached for a minute | `/api/stats` is the same for everyone, so it's sent as `public, max-age=60`: a browser reloading the home page reuses it instead of counting the table again. |
+| Phone or computer stored, nothing more | Each playlist records only `MOBILE`, `DESKTOP` or `UNKNOWN`, from the `Sec-CH-UA-Mobile` hint or "Mobi" in the user agent. Enough for a site-wide split, too little to identify anyone. |
+| No cookie banner | The only cookies are the guest ID and the Spotify session, both needed for the site to work, and the privacy page lists them. |
 | Vinyl spin in `requestAnimationFrame`, not CSS | A CSS animation can't be grabbed mid-turn. The record keeps its own angle and speed: pointer capture for the drag, release speed from the last 100 ms, a motor that eases it back to speed, and no spin under reduced motion. |
 
 ## API
@@ -83,6 +89,7 @@ One Spring Boot app serves both the API and the built React files, so there is n
 | `POST /api/rooms`, `GET /api/rooms/{code}` | Opens a room, shows its state |
 | `POST /api/rooms/{code}/moods`, `.../generate` | Adds a mood, locks and blends |
 | `GET /api/me`, `/api/me/quota`, `/api/me/playlists` | Login state, quota left, own playlists |
+| `GET /api/stats` | `{"playlists": 10}`, the site-wide count (cached for a minute) |
 | `GET /auth/spotify/login`, `POST /auth/logout` | Spotify login and logout |
 
 ## Run it
@@ -136,6 +143,9 @@ the database and holds across copies.
 - Clearing cookies gives a new daily quota; the per-IP limit only slows that down.
 - Exporting twice makes two Spotify playlists.
 - Apple's song search allows about 20 lookups a minute, so under load some songs go unchecked.
+- Playlists made before the device column was added have no phone or computer value.
+- Gemini's free tier may use moods to improve Google's products, so the Make page asks people to leave
+  private things out. The paid tier would end that.
 
 ## Credits
 
