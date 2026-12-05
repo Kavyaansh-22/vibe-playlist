@@ -1,5 +1,6 @@
 package dev.vibeplaylist.llm;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -28,7 +29,11 @@ public class GeminiPlaylistGenerator implements PlaylistGenerator {
             If it is a numbered list, each line is a different person's mood for one shared playlist: \
             give every person a fair share of the songs and let the order flow between their moods.
 
+            First, in "reading", say in one or two sentences what the mood calls for: its energy, tempo, \
+            feeling, and the setting or moment. Then pick songs that fit that reading, not just its words.
             Return 12 songs that really exist, with the correct artist for each.
+            Skip the most famous songs unless they truly fit; a lesser-known song that fits beats a hit that doesn't.
+            Order the songs so the playlist flows, the way the moment would unfold.
             Write titles and artists in Latin letters (romanized Hindi, not Devanagari).
             %s
             Give the playlist a short, creative name (under 40 characters) and a one-sentence description.
@@ -38,7 +43,9 @@ public class GeminiPlaylistGenerator implements PlaylistGenerator {
     /** JSON Schema Gemini must follow; PlaylistParser still checks the result. */
     private static final Map<String, Object> RESPONSE_SCHEMA = Map.of(
             "type", "object",
-            "properties", Map.of(
+            // In order: Gemini writes keys in the schema's order, so it reads the mood before choosing songs.
+            "properties", ordered(
+                    "reading", Map.of("type", "string"),
                     "name", Map.of("type", "string"),
                     "description", Map.of("type", "string"),
                     "tracks", Map.of(
@@ -49,7 +56,15 @@ public class GeminiPlaylistGenerator implements PlaylistGenerator {
                                             "title", Map.of("type", "string"),
                                             "artist", Map.of("type", "string")),
                                     "required", List.of("title", "artist")))),
-            "required", List.of("name", "description", "tracks"));
+            "required", List.of("reading", "name", "description", "tracks"));
+
+    private static Map<String, Object> ordered(Object... keysAndValues) {
+        Map<String, Object> map = new LinkedHashMap<>();
+        for (int i = 0; i < keysAndValues.length; i += 2) {
+            map.put((String) keysAndValues[i], keysAndValues[i + 1]);
+        }
+        return map;
+    }
 
     // Only the parts of the response we read; everything else is ignored.
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -90,7 +105,8 @@ public class GeminiPlaylistGenerator implements PlaylistGenerator {
                 "generationConfig", Map.of(
                         "responseMimeType", "application/json",
                         "responseJsonSchema", RESPONSE_SCHEMA,
-                        "maxOutputTokens", 4096));
+                        "thinkingConfig", Map.of("thinkingLevel", "low"), // a little thought matches moods better
+                        "maxOutputTokens", 8192)); // thinking counts toward this
 
         GeminiResponse response;
         try {

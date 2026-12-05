@@ -38,7 +38,8 @@ public class FallbackPlaylists {
 
     private static final List<Mix> MIXES = List.of(
             new Mix(words("debug", "debugging", "code", "coding", "exam", "exams", "study", "studying", "focus",
-                    "padhai", "deadline", "assignment", "homework", "work", "working"),
+                    "padhai", "deadline", "assignment", "homework",
+                    "work(?!\\s*out)", "working(?!\\s+out)"), // "working out" is the gym, not the desk
                     "Deep Focus", "Steady, low-distraction tracks to get you through the grind.",
                     List.of(
                             t("Kun Faya Kun", "A.R. Rahman"),
@@ -58,8 +59,8 @@ public class FallbackPlaylists {
                             t("Let It Happen", "Tame Impala"),
                             t("Holocene", "Bon Iver"),
                             t("Bloom", "The Paper Kites"))),
-            new Mix(words("party", "dance", "dancing", "gym", "workout", "trip", "roadtrip", "hype", "celebrate",
-                    "celebration", "wedding", "shaadi", "naach"),
+            new Mix(words("party", "dance", "dancing", "gym", "work\\s*out", "working\\s+out", "trip", "roadtrip", "hype",
+                    "celebrate", "celebration", "wedding", "shaadi", "naach"),
                     "Turn It Up", "High-energy anthems for when the volume needs to go up.",
                     List.of(
                             t("Kala Chashma", "Badshah"),

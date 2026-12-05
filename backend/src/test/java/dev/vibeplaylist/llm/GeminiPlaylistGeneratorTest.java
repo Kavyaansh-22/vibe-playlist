@@ -69,7 +69,7 @@ class GeminiPlaylistGeneratorTest {
                 .andExpect(jsonPath("$.contents[0].parts[0].text", containsString("rainy Pune evening")))
                 .andExpect(jsonPath("$.systemInstruction.parts[0].text", containsString("playlist")))
                 .andExpect(jsonPath("$.generationConfig.responseMimeType").value("application/json"))
-                .andExpect(jsonPath("$.generationConfig.responseJsonSchema.required[0]").value("name"))
+                .andExpect(jsonPath("$.generationConfig.responseJsonSchema.required[3]").value("tracks"))
                 .andRespond(withSuccess(response(playlistText(), "STOP"), MediaType.APPLICATION_JSON));
 
         GeneratedPlaylist result = generator("secret-key").generate("rainy Pune evening", Set.of());
@@ -77,6 +77,26 @@ class GeminiPlaylistGeneratorTest {
         assertThat(result.name()).isEqualTo("Monsoon Chai");
         assertThat(result.tracks()).hasSize(10).first().isEqualTo(new Track("Song 1", "Artist 1"));
         server.verify();
+    }
+
+    @Test
+    void asksTheModelToThinkALittleBeforeAnswering() {
+        server.expect(requestTo(URL))
+                .andExpect(jsonPath("$.generationConfig.thinkingConfig.thinkingLevel").value("low"))
+                .andRespond(withSuccess(response(playlistText(), "STOP"), MediaType.APPLICATION_JSON));
+
+        generator("k").generate("mood", Set.of());
+        server.verify();
+    }
+
+    @Test
+    void schemaHasTheModelReadTheMoodBeforeItPicksSongs() {
+        String body = promptFor(Set.of());
+        String properties = body.substring(body.indexOf("\"properties\""));
+
+        assertThat(properties.indexOf("\"reading\"")).as("reading is written first").isNotNegative()
+                .isLessThan(properties.indexOf("\"tracks\""));
+        assertThat(body).contains("\"required\":[\"reading\",\"name\",\"description\",\"tracks\"]");
     }
 
     @Test
