@@ -23,3 +23,6 @@ HANDOVER.md
 
 # Built frontend, copied into the backend by "npm run build"
 backend/src/main/resources/static/
+
+# Walkthrough videos and thumbnails (too big for the repo)
+video/
