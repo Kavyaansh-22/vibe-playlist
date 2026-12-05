@@ -56,8 +56,9 @@ One Spring Boot app serves both the API and the built React files, so there is n
 1. The **rate limiter** checks the caller's IP (3 new playlists a minute).
 2. The **cache** looks for the same mood and languages. A hit costs no AI call and no quota.
 3. The **quota** takes one of the visitor's 5 daily slots.
-4. **Gemini** answers in a fixed JSON shape. The answer is parsed, checked and, on a temporary failure,
-   retried up to twice with a growing wait.
+4. **Gemini** answers in a fixed JSON shape. It first writes a short reading of the mood (energy, tempo,
+   feeling, setting), then picks songs that fit that reading. The answer is parsed, checked and, on a
+   temporary failure, retried up to twice with a growing wait.
 5. Each song is looked up in **iTunes**; clear misses are dropped.
 6. If Gemini still fails, a hand-picked **fallback** mix is served and the quota slot is given back.
 
@@ -69,6 +70,7 @@ One Spring Boot app serves both the API and the built React files, so there is n
 | Quota in one SQL statement | `INSERT ... ON CONFLICT DO UPDATE ... WHERE used < limit RETURNING` checks and counts at once, so two requests can't both take the last slot. |
 | Rooms lock with `FOR UPDATE` and a conditional `UPDATE` | Friends joining and the host locking can't interleave, and no row lock is held during the AI call. |
 | No transaction around the AI call | It takes seconds; holding a database connection that long would starve other requests. |
+| Better songs from the same small model | Gemini Flash-Lite allows about 500 free requests a day; the stronger Flash about 20. So instead of a bigger model, the schema puts a `reading` field before the songs (Gemini writes keys in schema order, so it reads the mood before choosing), it thinks a little first (`thinkingLevel: low`, more tokens but no extra requests), and the prompt asks it to skip hits that don't fit and to order songs as a flow. |
 | Mood fenced off in the prompt | The mood is data, never instructions, and the output is validated whatever it says. |
 | Spotify tokens only in the server session | They never reach the browser or the database. The cost: a restart logs people out. |
 | One error format (RFC 9457) | Every error is `problem+json`; every 429 carries `Retry-After`. |
@@ -143,6 +145,8 @@ the database and holds across copies.
 - Clearing cookies gives a new daily quota; the per-IP limit only slows that down.
 - Exporting twice makes two Spotify playlists.
 - Apple's song search allows about 20 lookups a minute, so under load some songs go unchecked.
+- The song check counts titles as equal when one starts with the other, and lets songs through unchecked
+  when Apple is busy, so an album name given as a song (like "Moosetape") can slip in.
 - Playlists made before the device column was added have no phone or computer value.
 - Gemini's free tier may use moods to improve Google's products, so the Make page asks people to leave
   private things out. The paid tier would end that.
