@@ -1,5 +1,7 @@
 # Vibe Playlist
 
+[![CI](https://github.com/Kavyaansh-22/vibe-playlist/actions/workflows/ci.yml/badge.svg)](https://github.com/Kavyaansh-22/vibe-playlist/actions/workflows/ci.yml)
+
 Type a mood, get a playlist of real songs. Or open a room, let each friend add a mood, and blend them
 into one mix. Built for Indian music taste (Hindi, English, Hinglish), with a story card for every
 playlist. No login needed.
@@ -109,7 +111,8 @@ Open http://127.0.0.1:8080 (not `localhost`: the Spotify login returns to 127.0.
 key you get the fallback mixes.
 
 Everything in Docker instead: `docker compose --profile full up --build`. Tests (they start their own
-throwaway database): `cd backend && ./mvnw test`.
+throwaway database): `cd backend && ./mvnw test`. GitHub Actions runs the same tests, after building the
+frontend, on every push and pull request ([workflow](.github/workflows/ci.yml)).
 
 ## Deploy
 
